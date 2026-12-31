@@ -1,75 +1,1326 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <style>
-        body { margin: 0; background: #000; overflow: hidden; height: 100vh; display: flex; justify-content: center; align-items: center; }
-        canvas { display: block; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Ёлка</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; background: #000;
+    height: 100%; overflow: hidden;
+    font-family: "Courier New", monospace;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; }
+
+  #title {
+    position: fixed;
+    top: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10;
+    pointer-events: none;
+    font-family: "Courier New", monospace;
+    font-size: 16px;
+    font-weight: bold;
+    letter-spacing: 1.5px;
+    white-space: nowrap;
+    background: linear-gradient(90deg, #ff5fa2, #ffd36b, #7ef0ff, #ff5fa2);
+    background-size: 300% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    text-shadow: 0 0 16px rgba(255, 90, 170, 0.55);
+    animation: shimmer 4s linear infinite, pulse 2.2s ease-in-out infinite;
+  }
+  @keyframes shimmer {
+    0% { background-position: 0% 50%; }
+    100% { background-position: 300% 50%; }
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 0.9; }
+    50% { opacity: 1; }
+  }
+
+  #controls {
+    position: fixed;
+    left: 50%;
+    bottom: 10px;
+    transform: translateX(-50%);
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 10px;
+    background: rgba(30,30,30,0.85);
+    border: 1px solid #333;
+    border-radius: 12px;
+    box-shadow: 0 -6px 30px rgba(0,0,0,.6);
+    font-size: 11px;
+    color: #bbb;
+    flex-wrap: wrap;
+    max-width: calc(100vw - 16px);
+    box-sizing: border-box;
+  }
+  #controls button {
+    background: #333;
+    color: #ddd;
+    border: 1px solid #444;
+    border-radius: 6px;
+    padding: 6px 10px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 11px;
+    min-height: 34px;
+  }
+  #controls button:hover { background: #444; }
+  #controls button:disabled { opacity: .35; cursor: default; }
+  #controls button#waterBtn { border-color: #2f8fff; }
+  #controls button#singBtn { border-color: #ff5fa2; }
+  #controls button#starBtn { border-color: #ffd36b; }
+  #controls button#toysBtn { border-color: #7ef0ff; }
+  #controls button#garlandBtn { border-color: #ff5fa2; }
+  #controls button.done { background: #2a3a2a; color: #8f8; }
+  #controls button.hidden { display: none; }
+  #stageInfo { color: #8f8; margin-left: 4px; min-width: 0; font-size: 11px; text-align: center; }
+
+  #restartBtn {
+    position: fixed;
+    right: 10px;
+    bottom: 70px;
+    z-index: 30;
+    background: #3a2a2a;
+    color: #ffd6e6;
+    border: 1px solid #ff5fa2;
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-family: "Courier New", monospace;
+    font-size: 12px;
+    letter-spacing: 1px;
+    cursor: pointer;
+    box-shadow: 0 0 18px rgba(255, 80, 160, .45);
+    display: none;
+    min-height: 34px;
+  }
+  #restartBtn.show { display: block; }
+  #restartBtn:hover { background: #4a3030; }
+
+  #decryptBtn {
+    position: fixed;
+    left: 10px;
+    bottom: 70px;
+    z-index: 20;
+    background: rgba(30, 30, 30, 0.85);
+    color: #b9b9b9;
+    border: 1px solid #444;
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-family: "Courier New", monospace;
+    font-size: 11px;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: all .25s ease;
+    user-select: none;
+    min-height: 34px;
+  }
+  #decryptBtn:hover {
+    background: rgba(45, 45, 45, 0.95);
+    color: #fff;
+    border-color: #777;
+  }
+  #decryptBtn.open {
+    color: #ffd6e6;
+    border-color: #ff5fa2;
+    box-shadow: 0 0 18px rgba(255, 80, 160, .55);
+  }
+
+  #codeModal {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    padding: 16px;
+    box-sizing: border-box;
+  }
+  #codeModal.show { display: flex; }
+  #codeBox {
+    background: #1e1e1e;
+    border: 1px solid #444;
+    border-radius: 10px;
+    padding: 16px 18px;
+    width: min(340px, 100%);
+    box-shadow: 0 10px 40px rgba(0,0,0,.8);
+    color: #ddd;
+    font-family: "Courier New", monospace;
+    box-sizing: border-box;
+  }
+  #codeBox h3 {
+    margin: 0 0 10px 0;
+    font-size: 13px;
+    color: #ffd6e6;
+    letter-spacing: 1px;
+  }
+  #codeInput {
+    width: 100%;
+    box-sizing: border-box;
+    background: #111;
+    border: 1px solid #444;
+    border-radius: 6px;
+    padding: 10px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 16px;
+    outline: none;
+  }
+  #codeInput::placeholder {
+    color: #777;
+    font-size: 11px;
+    letter-spacing: 0.5px;
+  }
+  #codeInput:focus { border-color: #ff5fa2; }
+  #codeError {
+    color: #ff6b6b;
+    font-size: 11px;
+    margin-top: 8px;
+    min-height: 16px;
+  }
+  #codeActions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  #codeActions button {
+    background: #333;
+    color: #ddd;
+    border: 1px solid #555;
+    border-radius: 6px;
+    padding: 8px 14px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 12px;
+    min-height: 36px;
+  }
+  #codeActions button:hover { background: #444; }
+  #codeActions button.primary {
+    background: #ff5fa2;
+    color: #000;
+    border-color: #ff5fa2;
+  }
+
+  /* ===== БИЛЕТ НА ШОКОЛАДКУ ===== */
+  #ticketModal {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.75);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 60;
+    padding: 16px;
+    box-sizing: border-box;
+  }
+  #ticketModal.show { display: flex; }
+  #ticketBox {
+    position: relative;
+    width: min(420px, 100%);
+    background: linear-gradient(135deg, #fff6e0 0%, #ffe9b8 55%, #ffd98a 100%);
+    color: #3a2410;
+    border-radius: 14px;
+    padding: 18px 18px 14px;
+    box-shadow: 0 18px 60px rgba(0,0,0,.8), 0 0 0 2px #b07a2a inset;
+    font-family: "Courier New", monospace;
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+  #ticketBox::before,
+  #ticketBox::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    width: 20px;
+    height: 20px;
+    background: #0b0b0b;
+    border-radius: 50%;
+    transform: translateY(-50%);
+  }
+  #ticketBox::before { left: -10px; }
+  #ticketBox::after { right: -10px; }
+  #ticketBox h2 {
+    margin: 0 0 4px 0;
+    font-size: 16px;
+    letter-spacing: 1.2px;
+    text-align: center;
+    color: #7a3d0c;
+  }
+  #ticketBox .sub {
+    text-align: center;
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    color: #9a6a2a;
+    margin-bottom: 10px;
+  }
+  #ticketBox .line {
+    border-top: 2px dashed #b07a2a;
+    margin: 10px 0;
+  }
+  #ticketBox .row {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    margin: 5px 0;
+  }
+  #ticketBox .row span:first-child { color: #8a5a1a; }
+  #ticketBox .row span:last-child { font-weight: bold; color: #3a2410; text-align: right; }
+  #ticketBox .big {
+    text-align: center;
+    font-size: 18px;
+    font-weight: bold;
+    letter-spacing: 1.5px;
+    color: #7a3d0c;
+    margin: 8px 0 4px;
+  }
+  #ticketClose {
+    display: block;
+    margin: 10px auto 0;
+    background: #7a3d0c;
+    color: #fff6e0;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 22px;
+    font-family: inherit;
+    font-size: 13px;
+    letter-spacing: 1px;
+    cursor: pointer;
+    min-height: 38px;
+  }
+  #ticketClose:hover { background: #9a4f12; }
+
+  /* ===== ТОСТ «НЕ ПОПАЛ» ===== */
+  #missToast {
+    position: fixed;
+    left: 50%;
+    bottom: 70px;
+    transform: translateX(-50%) translateY(20px);
+    z-index: 70;
+    background: rgba(40, 10, 10, 0.92);
+    color: #ffb3b3;
+    border: 1px solid #ff5f5f;
+    border-radius: 10px;
+    padding: 8px 16px;
+    font-family: "Courier New", monospace;
+    font-size: 13px;
+    letter-spacing: 1px;
+    box-shadow: 0 0 24px rgba(255, 60, 60, .5);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s ease, transform .2s ease;
+    white-space: nowrap;
+  }
+  #missToast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* ===== ОБЛАЧКО С ФРАЗОЙ КРОЛИКА ===== */
+  #rabbitSpeech {
+    position: fixed;
+    z-index: 65;
+    max-width: 220px;
+    background: #fffaf0;
+    color: #3a2410;
+    border: 2px solid #ffb3c8;
+    border-radius: 14px;
+    padding: 6px 12px;
+    font-family: "Courier New", monospace;
+    font-size: 12px;
+    line-height: 1.35;
+    box-shadow: 0 8px 28px rgba(0,0,0,.55), 0 0 18px rgba(255, 150, 190, .45);
+    opacity: 0;
+    transform: translate(-50%, 8px) scale(0.9);
+    pointer-events: none;
+    transition: opacity .18s ease, transform .18s ease;
+    text-align: center;
+  }
+  #rabbitSpeech.show {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  #rabbitSpeech::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: -10px;
+    transform: translateX(-50%);
+    border-width: 10px 10px 0 10px;
+    border-style: solid;
+    border-color: #ffb3c8 transparent transparent transparent;
+  }
+
+  /* ===== ПОДСКАЗКА «ПОГЛАДЬ МЕНЯ» ===== */
+  #rabbitHint {
+    position: fixed;
+    z-index: 64;
+    background: rgba(255, 250, 240, 0.95);
+    color: #7a3d0c;
+    border: 1px solid #ffb3c8;
+    border-radius: 10px;
+    padding: 4px 8px;
+    font-family: "Courier New", monospace;
+    font-size: 10px;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-50%, 6px);
+    transition: opacity .2s ease, transform .2s ease;
+    box-shadow: 0 4px 14px rgba(0,0,0,.4);
+    animation: hintPulse 1.8s ease-in-out infinite;
+  }
+  #rabbitHint.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  @keyframes hintPulse {
+    0%, 100% { box-shadow: 0 4px 14px rgba(0,0,0,.4), 0 0 0 rgba(255, 150, 190, 0); }
+    50% { box-shadow: 0 4px 14px rgba(0,0,0,.4), 0 0 14px rgba(255, 150, 190, .8); }
+  }
+
+  /* ===== АДАПТИВ ПОД ТЕЛЕФОН ===== */
+  @media (max-width: 520px) {
+    #title { font-size: 13px; letter-spacing: 1px; top: 4px; }
+    #controls {
+      bottom: 6px;
+      padding: 6px 8px;
+      gap: 4px;
+      border-radius: 10px;
+      max-width: calc(100vw - 8px);
+    }
+    #controls button {
+      padding: 6px 8px;
+      font-size: 10px;
+      min-height: 32px;
+    }
+    #stageInfo { font-size: 10px; width: 100%; text-align: center; }
+    #decryptBtn { bottom: 64px; left: 6px; padding: 7px 10px; font-size: 10px; }
+    #restartBtn { bottom: 64px; right: 6px; padding: 7px 10px; font-size: 11px; }
+    #missToast { bottom: 64px; font-size: 12px; }
+    #rabbitSpeech { max-width: 180px; font-size: 11px; }
+    #rabbitHint { font-size: 9px; }
+    #ticketBox { padding: 14px 14px 12px; }
+    #ticketBox h2 { font-size: 14px; }
+    #ticketBox .row { font-size: 11px; }
+    #ticketBox .big { font-size: 16px; }
+  }
+  @media (max-height: 520px) {
+    #controls { bottom: 4px; padding: 4px 8px; }
+    #controls button { min-height: 28px; padding: 4px 8px; }
+    #decryptBtn, #restartBtn { bottom: 50px; }
+    #missToast { bottom: 50px; }
+  }
+</style>
 </head>
 <body>
-<canvas id="canvas"></canvas>
+<div id="title">Для тебя: С новым годом!</div>
+
+<canvas id="c"></canvas>
+
+<button id="decryptBtn">Расшифровать</button>
+<button id="restartBtn">Заново</button>
+
+<div id="codeModal">
+  <div id="codeBox">
+    <h3>Введите код доступа</h3>
+    <input id="codeInput" type="text" inputmode="numeric"
+           placeholder="Спроси у отправителя или угадай" autocomplete="off">
+    <div id="codeError"></div>
+    <div id="codeActions">
+      <button id="codeCancel">Отмена</button>
+      <button id="codeOk" class="primary">ОК</button>
+    </div>
+  </div>
+</div>
+
+<!-- БИЛЕТ НА ШОКОЛАДКУ -->
+<div id="ticketModal">
+  <div id="ticketBox">
+    <h2>🎫 БИЛЕТ НА ШОКОЛАДКУ</h2>
+    <div class="sub">С НОВЫМ ГОДОМ!</div>
+    <div class="line"></div>
+    <div class="row"><span>Держатель</span><span>Ты ❤</span></div>
+    <div class="row"><span>Действует</span><span>бессрочно</span></div>
+    <div class="row"><span>Это</span><span>шоколадка</span></div>
+    <div class="line"></div>
+    <div class="big">🍫 ШОКОЛАДКА 🍫</div>
+    <div class="row"><span>Для получения</span><span>напиши тому, кто отправил</span></div>
+    <button id="ticketClose">Закрыть</button>
+  </div>
+</div>
+
+<!-- ТОСТ «НЕ ПОПАЛ» -->
+<div id="missToast">Не попал! 🎯</div>
+
+<!-- ОБЛАЧКО КРОЛИКА -->
+<div id="rabbitSpeech"></div>
+
+<!-- ПОДСКАЗКА «ПОГЛАДЬ МЕНЯ» -->
+<div id="rabbitHint">👆 погладь меня</div>
+
+<div id="controls">
+  <button id="waterBtn">Полить</button>
+  <button id="singBtn" disabled>Спеть</button>
+  <button id="starBtn" class="hidden" disabled>Звезда</button>
+  <button id="toysBtn" class="hidden" disabled>Игрушки</button>
+  <button id="garlandBtn" class="hidden" disabled>Гирлянда</button>
+  <span id="stageInfo">Ёлка — полей её</span>
+</div>
+
 <script>
-    const canvas = document.getElementById('canvas');
-    const ctx = canvas.getContext('2d');
-    let w, h;
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
 
-    function resize() {
-        w = canvas.width = window.innerWidth;
-        h = canvas.height = window.innerHeight;
-    }
-    window.addEventListener('resize', resize);
-    resize();
+let W, H, DPR;
+function resize() {
+  DPR = window.devicePixelRatio || 1;
+  W = window.innerWidth;
+  H = window.innerHeight;
+  canvas.width = W * DPR;
+  canvas.height = H * DPR;
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener('resize', resize);
+resize();
 
-    // Аналог LAYERS из вашего кода
-    const LAYERS = [
-        { k: 10, length: 100 },
-        { k: 15, length: 150 },
-        { k: 20, length: 200 },
-        { k: 25, length: 250 },
-        { k: 30, length: 300 }
-    ];
+// ====== ПОСЛАНИЕ ======
+const SECRET = "я тебя люблю";
+function textToBits(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bits = "";
+  for (const b of bytes) bits += b.toString(2).padStart(8, "0");
+  return bits;
+}
+const SECRET_BITS = textToBits(SECRET);
+const SECRET_LEN = SECRET_BITS.length;
+const SECRET_CHARS = SECRET.split("");
+const SECRET_CHARS_NO_SPACES = SECRET.replace(/\s/g, "").split("");
 
-    const text = "я:тебя*для:тебя ";
-    let time = 0;
+// ====== КОД ======
+const ACCESS_CODE = "1004";
+const decryptBtn = document.getElementById('decryptBtn');
+const codeModal = document.getElementById('codeModal');
+const codeInput = document.getElementById('codeInput');
+const codeError = document.getElementById('codeError');
+const codeCancel = document.getElementById('codeCancel');
+const codeOk = document.getElementById('codeOk');
 
-    // Математические функции из скриншота
-    const mix = (a, b, t) => a + (b - a) * t;
-    const ease = (t) => t * t * (3 - 2 * t);
-    const rotate = (phi, x, y) => ({
-        x: x * Math.cos(phi) - y * Math.sin(phi),
-        y: x * Math.sin(phi) + y * Math.cos(phi)
+let decrypted = false;
+function openModal() {
+  codeInput.value = "";
+  codeError.textContent = "";
+  codeModal.classList.add('show');
+  setTimeout(() => codeInput.focus(), 50);
+}
+function closeModal() { codeModal.classList.remove('show'); }
+function tryDecrypt() {
+  const val = codeInput.value.trim();
+  if (val !== ACCESS_CODE) {
+    codeError.textContent = "Неверный код";
+    codeInput.value = "";
+    codeInput.focus();
+    return;
+  }
+  decrypted = !decrypted;
+  decryptBtn.classList.toggle('open', decrypted);
+  decryptBtn.textContent = decrypted ? 'Зашифровать' : 'Расшифровать';
+  closeModal();
+}
+decryptBtn.addEventListener('click', openModal);
+codeCancel.addEventListener('click', closeModal);
+codeOk.addEventListener('click', tryDecrypt);
+codeInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') tryDecrypt();
+  if (e.key === 'Escape') closeModal();
+});
+codeModal.addEventListener('click', e => { if (e.target === codeModal) closeModal(); });
+
+// ====== БИЛЕТ ======
+const ticketModal = document.getElementById('ticketModal');
+const ticketClose = document.getElementById('ticketClose');
+function openTicket() { ticketModal.classList.add('show'); }
+function closeTicket() { ticketModal.classList.remove('show'); }
+ticketClose.addEventListener('click', closeTicket);
+ticketModal.addEventListener('click', e => { if (e.target === ticketModal) closeTicket(); });
+
+// ====== ТОСТ «НЕ ПОПАЛ» ======
+const missToast = document.getElementById('missToast');
+let missTimer = null;
+function showMiss() {
+  missToast.classList.add('show');
+  if (missTimer) clearTimeout(missTimer);
+  missTimer = setTimeout(() => {
+    missToast.classList.remove('show');
+    missTimer = null;
+  }, 1200);
+}
+
+// ====== ОБЛАЧКО КРОЛИКА ======
+const rabbitSpeech = document.getElementById('rabbitSpeech');
+let rabbitSpeechTimer = null;
+let rabbitPetAnim = 0;
+let rabbitHovered = false;   // объявлено ДО использования
+
+const RABBIT_PHRASES = [
+  "Мрр… приятно! 🐰",
+  "Ещё разок! 😊",
+  "Ты лучший! ❤",
+  "С Новым годом! 🎄",
+  "Хочешь шоколадку? 🍫",
+  "Я тебя люблю! 💕",
+  "Почеши за ушком… ✨",
+  "Ура! Меня гладят!",
+  "Ты мой любимый человек!",
+  "Шоколадка ждёт в подарке! 🎁"
+];
+
+function showRabbitSpeech(text) {
+  rabbitSpeech.textContent = text;
+  rabbitSpeech.classList.add('show');
+  if (rabbitSpeechTimer) clearTimeout(rabbitSpeechTimer);
+  rabbitSpeechTimer = setTimeout(() => {
+    rabbitSpeech.classList.remove('show');
+    rabbitSpeechTimer = null;
+  }, 2200);
+}
+
+function positionRabbitSpeech() {
+  const rx = W * 0.86;
+  const ry = H * 0.76;
+  const s = Math.min(W, H) * 0.09;
+  const topY = ry - s * 1.15;
+  rabbitSpeech.style.left = rx + "px";
+  rabbitSpeech.style.top = (topY - 10) + "px";
+}
+
+// ====== ПОДСКАЗКА «ПОГЛАДЬ МЕНЯ» ======
+const rabbitHint = document.getElementById('rabbitHint');
+function positionRabbitHint() {
+  const rx = W * 0.86;
+  const ry = H * 0.76;
+  const s = Math.min(W, H) * 0.09;
+  const topY = ry - s * 1.15;
+  rabbitHint.style.left = rx + "px";
+  rabbitHint.style.top = (topY - 42) + "px";
+}
+function showRabbitHint() { rabbitHint.classList.add('show'); }
+function hideRabbitHint() { rabbitHint.classList.remove('show'); }
+
+// ====== ЛОГИКА ======
+let stage = 0;
+let growth = 0;
+let hasStar = false;
+let hasToys = false;
+let hasGarland = false;
+
+const waterBtn = document.getElementById('waterBtn');
+const singBtn = document.getElementById('singBtn');
+const starBtn = document.getElementById('starBtn');
+const toysBtn = document.getElementById('toysBtn');
+const garlandBtn = document.getElementById('garlandBtn');
+const restartBtn = document.getElementById('restartBtn');
+const stageInfo = document.getElementById('stageInfo');
+
+function allDone() { return hasStar && hasToys && hasGarland; }
+
+function updateUI() {
+  if (stage === 0) {
+    waterBtn.disabled = false; singBtn.disabled = true;
+    stageInfo.textContent = "Ёлка — полей её";
+  } else if (stage === 1) {
+    waterBtn.disabled = true; singBtn.disabled = true;
+    stageInfo.textContent = "Растёт...";
+  } else if (stage === 2) {
+    waterBtn.disabled = true; singBtn.disabled = false;
+    stageInfo.textContent = "Подросла — теперь спой";
+  } else {
+    waterBtn.disabled = true; singBtn.disabled = true;
+    stageInfo.textContent = "Наряди ёлку";
+  }
+
+  const showDecor = stage === 3;
+  starBtn.classList.toggle('hidden', !showDecor);
+  toysBtn.classList.toggle('hidden', !showDecor);
+  garlandBtn.classList.toggle('hidden', !showDecor);
+
+  starBtn.disabled = !showDecor || hasStar;
+  toysBtn.disabled = !showDecor || hasToys;
+  garlandBtn.disabled = !showDecor || hasGarland;
+
+  starBtn.classList.toggle('done', hasStar);
+  toysBtn.classList.toggle('done', hasToys);
+  garlandBtn.classList.toggle('done', hasGarland);
+
+  restartBtn.classList.toggle('show', allDone());
+}
+
+waterBtn.addEventListener('click', () => {
+  if (stage !== 0) return;
+  stage = 1; updateUI();
+  const t0 = performance.now(), dur = 5000, from = growth, to = 0.45;
+  (function tick(now) {
+    const k = Math.min(1, (now - t0) / dur);
+    growth = from + (to - from) * k;
+    if (k < 1) requestAnimationFrame(tick);
+    else { stage = 2; updateUI(); }
+  })(t0);
+});
+
+singBtn.addEventListener('click', () => {
+  if (stage !== 2) return;
+  stage = 3; updateUI();
+  const t0 = performance.now(), dur = 1800, from = growth, to = 1.0;
+  (function tick(now) {
+    const k = Math.min(1, (now - t0) / dur);
+    growth = from + (to - from) * k;
+    if (k < 1) requestAnimationFrame(tick);
+    else updateUI();
+  })(t0);
+});
+
+starBtn.addEventListener('click', () => { if (!hasStar) { hasStar = true; updateUI(); } });
+toysBtn.addEventListener('click', () => { if (!hasToys) { hasToys = true; updateUI(); } });
+garlandBtn.addEventListener('click', () => { if (!hasGarland) { hasGarland = true; updateUI(); } });
+
+restartBtn.addEventListener('click', () => {
+  stage = 0; growth = 0;
+  hasStar = false; hasToys = false; hasGarland = false;
+  updateUI();
+});
+updateUI();
+
+// ====== ШУМ ======
+function hash(x, y) {
+  const s = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+  return s - Math.floor(s);
+}
+function noise(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y);
+  const xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf);
+  const v = yf * yf * (3 - 2 * yf);
+  const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+
+// ====== ГЕОМЕТРИЯ ЁЛКИ ======
+function treeTop(g) { return -0.85 + 0.30 * (1 - g); }
+const TREE_BOTTOM = 0.62;
+function treeHalfW(prog, g) {
+  return (0.04 + 0.62 * Math.pow(prog, 0.85)) * (0.55 + 0.45 * g);
+}
+
+function treeAt(nx, ny, t, g) {
+  const top = treeTop(g), bottom = TREE_BOTTOM;
+  if (ny < top || ny > bottom) return 0;
+  const prog = (ny - top) / (bottom - top);
+  const w = treeHalfW(prog, g);
+  if (Math.abs(nx) > w) return 0;
+  const tiers = 5;
+  const tp = prog * tiers, tf = tp - Math.floor(tp);
+  const saw = Math.abs(tf * 2 - 1);
+  const edge = 1 - Math.abs(nx) / w;
+  if (edge < 0.16 * saw) return 0;
+  const n = noise(nx * 6 + t * 0.15, ny * 6 - t * 0.1);
+  const n2 = noise(nx * 14, ny * 14);
+  let v = 0.45 + 0.55 * edge;
+  v *= 0.65 + 0.35 * n;
+  v *= 0.8 + 0.2 * n2;
+  return Math.max(0, Math.min(1, v));
+}
+
+// ====== ГИРЛЯНДА ======
+function bulbAt(nx, ny, t, g) {
+  if (!hasGarland) return -1;
+  const top = treeTop(g), bottom = TREE_BOTTOM;
+  if (ny < top || ny > bottom) return -1;
+  const prog = (ny - top) / (bottom - top);
+  const w = treeHalfW(prog, g);
+  if (Math.abs(nx) > w) return -1;
+  const edge = 1 - Math.abs(nx) / w;
+  if (edge < 0.15) return -1;
+  const spiral = Math.sin((ny * 10.5 + Math.abs(nx) * 3.2 - t * 1.8) * Math.PI * 2);
+  if (spiral > 0.88) {
+    return (Math.floor((ny * 10.5 + t * 0.6) * 2.5) % 4 + 4) % 4;
+  }
+  return -1;
+}
+const BULB_COLORS = [[255,60,90],[255,210,80],[120,220,255],[255,90,200]];
+const BULB_CHARS = ["★","✶","✦","✧","*","•","❄"];
+
+// ====== ИГРУШКИ ======
+const TOY_COLORS = [[255,80,90],[255,210,80],[120,200,255],[255,120,220],[160,255,140],[255,160,60]];
+const TOY_CHARS = ["●","○","◉","◆","❖"];
+
+function toyAt(gx, gy, nx, ny, g) {
+  if (!hasToys) return null;
+  const top = treeTop(g), bottom = TREE_BOTTOM;
+  if (ny < top || ny > bottom) return null;
+  const prog = (ny - top) / (bottom - top);
+  const w = treeHalfW(prog, g);
+  if (Math.abs(nx) > w * 0.85) return null;
+  if (prog < 0.08) return null;
+  if (gx % 6 !== 0 || gy % 4 !== 0) return null;
+  const h = hash(gx * 3.1, gy * 7.3);
+  if (h > 0.75) return null;
+  const colorIdx = Math.floor(hash(gx * 1.7, gy * 2.9) * TOY_COLORS.length);
+  const charIdx = Math.floor(hash(gx * 5.3, gy * 4.1) * TOY_CHARS.length);
+  return { color: TOY_COLORS[colorIdx], char: TOY_CHARS[charIdx], seed: h };
+}
+
+// ====== СНЕГ ======
+const SNOW = [];
+function initSnow() {
+  SNOW.length = 0;
+  for (let i = 0; i < 140; i++) {
+    SNOW.push({
+      x: Math.random(), y: Math.random(),
+      speed: 0.02 + Math.random() * 0.05,
+      drift: (Math.random() - 0.5) * 0.02,
+      char: Math.random() > 0.5 ? "❄" : "•",
+      alpha: 0.25 + Math.random() * 0.55
     });
+  }
+}
+initSnow();
 
-    function draw() {
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
-        ctx.fillRect(0, 0, w, h);
-        
-        time += 0.005;
-        const bloom = (Math.sin(time) + 1) / 2;
+// ====== СЕТКА ======
+const CELL_W = 7, CELL_H = 10;
+const FONT = "10px 'Courier New', monospace";
+let cols, rows;
+function setupGrid() {
+  cols = Math.ceil(W / CELL_W) + 2;
+  rows = Math.ceil(H / CELL_H) + 2;
+}
+setupGrid();
+window.addEventListener('resize', setupGrid);
 
-        for (let layer = 0; layer < LAYERS.length; layer++) {
-            const { k, length } = LAYERS[layer];
-            
-            for (let i = 0; i < k; i++) {
-                const u = i / k;
-                const phi = (2 * Math.PI * i / k) + (layer * 0.07);
-                const tilt = mix(0.06, 0.30 + layer * 0.21, ease(bloom));
-                
-                // Имитация геометрии лепестка
-                const xPos = u * length;
-                const yPos = length * Math.sin(Math.PI * u) * 0.5 * bloom;
-                
-                const pos = rotate(phi, xPos, yPos);
-                
-                ctx.fillStyle = `rgba(255, 0, 85, ${0.4 + bloom * 0.6})`;
-                ctx.font = '12px monospace';
-                ctx.fillText(text[i % text.length], w / 2 + pos.x, h / 2 + pos.y);
-            }
-        }
-        requestAnimationFrame(draw);
+// ====== ЗАСНЕЖЕННАЯ ФОНОВАЯ ЁЛОЧКА ======
+function drawSnowyTree(bx, by, hgt, wid, alpha) {
+  ctx.fillStyle = `rgba(18, 52, 38, ${alpha})`;
+  ctx.beginPath();
+  ctx.moveTo(bx, by - hgt);
+  ctx.lineTo(bx - wid, by);
+  ctx.lineTo(bx + wid, by);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = `rgba(235, 245, 255, ${alpha * 1.1})`;
+  ctx.beginPath();
+  ctx.moveTo(bx, by - hgt);
+  ctx.lineTo(bx - wid * 0.26, by - hgt * 0.74);
+  ctx.lineTo(bx - wid * 0.10, by - hgt * 0.80);
+  ctx.lineTo(bx + wid * 0.02, by - hgt * 0.68);
+  ctx.lineTo(bx + wid * 0.13, by - hgt * 0.80);
+  ctx.lineTo(bx + wid * 0.26, by - hgt * 0.74);
+  ctx.closePath();
+  ctx.fill();
+
+  const tiers = 4;
+  for (let i = 1; i <= tiers; i++) {
+    const k = i / (tiers + 1);
+    const y = by - hgt * (1 - k);
+    const halfW = wid * k;
+    ctx.fillStyle = `rgba(230, 242, 255, ${alpha * 0.95})`;
+    ctx.beginPath();
+    ctx.moveTo(bx, y - hgt * 0.055);
+    ctx.lineTo(bx - halfW * 0.45, y);
+    ctx.lineTo(bx + halfW * 0.45, y);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  ctx.fillStyle = `rgba(225, 240, 255, ${alpha * 0.9})`;
+  ctx.beginPath();
+  ctx.ellipse(bx, by, wid * 1.0, hgt * 0.05, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+// ====== КРОЛИК ======
+function drawRabbit(x, y, s, t, petAnim, hovered) {
+  const bob = Math.sin(t * 1.4) * s * 0.02;
+  const jump = petAnim > 0 ? Math.sin(petAnim * Math.PI) * s * 0.12 : 0;
+  const tilt = petAnim > 0 ? Math.sin(petAnim * Math.PI * 2) * 0.08 : 0;
+
+  // Свечение вокруг кролика
+  const glowPulse = 0.5 + 0.5 * Math.sin(t * 2.2);
+  const glowR = s * (1.25 + 0.12 * glowPulse);
+  const glowAlpha = (hovered ? 0.38 : 0.20) + 0.12 * glowPulse;
+  const gcx = x;
+  const gcy = y - s * 0.25;
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  const rg = ctx.createRadialGradient(gcx, gcy, s * 0.2, gcx, gcy, glowR);
+  rg.addColorStop(0, `rgba(255, 200, 230, ${glowAlpha})`);
+  rg.addColorStop(0.6, `rgba(255, 150, 200, ${glowAlpha * 0.6})`);
+  rg.addColorStop(1, "rgba(255, 150, 200, 0)");
+  ctx.fillStyle = rg;
+  ctx.beginPath();
+  ctx.arc(gcx, gcy, glowR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  ctx.translate(x, y + bob - jump);
+  ctx.rotate(tilt);
+
+  ctx.fillStyle = "rgba(0,0,0,0.35)";
+  ctx.beginPath();
+  ctx.ellipse(0, s * 0.55, s * 0.55, s * 0.14, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#e8eef7";
+  ctx.beginPath();
+  ctx.ellipse(0, s * 0.15, s * 0.42, s * 0.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(0, -s * 0.35, s * 0.30, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.ellipse(-s * 0.13, -s * 0.80, s * 0.07, s * 0.26, -0.15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(s * 0.13, -s * 0.80, s * 0.07, s * 0.26, 0.15, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#ffb3c8";
+  ctx.beginPath();
+  ctx.ellipse(-s * 0.13, -s * 0.80, s * 0.03, s * 0.16, -0.15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(s * 0.13, -s * 0.80, s * 0.03, s * 0.16, 0.15, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#1a1a2a";
+  ctx.beginPath();
+  ctx.arc(-s * 0.11, -s * 0.40, s * 0.035, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(s * 0.11, -s * 0.40, s * 0.035, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#ff7fa8";
+  ctx.beginPath();
+  ctx.arc(0, -s * 0.28, s * 0.03, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "rgba(255,150,190,0.5)";
+  ctx.beginPath();
+  ctx.arc(-s * 0.18, -s * 0.30, s * 0.05, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(s * 0.18, -s * 0.30, s * 0.05, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.arc(s * 0.40, s * 0.30, s * 0.10, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#e8eef7";
+  ctx.beginPath();
+  ctx.ellipse(-s * 0.18, s * 0.48, s * 0.13, s * 0.08, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(s * 0.18, s * 0.48, s * 0.13, s * 0.08, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+// ====== ПОДАРКИ ======
+const GIFTS = [
+  { dx: -0.55, dy: 0.02, w: 0.34, h: 0.26, color: [220, 60, 90], rib: [255, 210, 120], seed: 1.3, clickable: false },
+  { dx: 0.55,  dy: 0.01, w: 0.30, h: 0.30, color: [70, 130, 230], rib: [255, 235, 180], seed: 2.7, clickable: true  },
+  { dx: -0.18, dy: 0.08, w: 0.28, h: 0.20, color: [90, 190, 120], rib: [255, 220, 150], seed: 4.1, clickable: false },
+  { dx: 0.22,  dy: 0.09, w: 0.26, h: 0.18, color: [240, 170, 60], rib: [255, 255, 220], seed: 5.9, clickable: false },
+];
+
+let giftRects = [];
+
+function drawGiftBox(gx0, gy0, w, h, color, rib, seed, t, clickable) {
+  const left = gx0 - w / 2;
+  const right = gx0 + w / 2;
+  const top = gy0 - h;
+  const bottom = gy0;
+
+  ctx.fillStyle = "rgba(0,0,0,0.35)";
+  ctx.beginPath();
+  ctx.ellipse(gx0, bottom + h * 0.06, w * 0.55, h * 0.10, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const grad = ctx.createLinearGradient(left, top, right, bottom);
+  grad.addColorStop(0, `rgb(${color[0]},${color[1]},${color[2]})`);
+  grad.addColorStop(0.5, `rgb(${Math.floor(color[0]*0.85)},${Math.floor(color[1]*0.85)},${Math.floor(color[2]*0.85)})`);
+  grad.addColorStop(1, `rgb(${Math.floor(color[0]*0.65)},${Math.floor(color[1]*0.65)},${Math.floor(color[2]*0.65)})`);
+  ctx.fillStyle = grad;
+  ctx.fillRect(left, top, w, h);
+
+  ctx.fillStyle = "rgba(255,255,255,0.18)";
+  ctx.fillRect(left + w * 0.08, top + h * 0.08, w * 0.18, h * 0.84);
+
+  ctx.fillStyle = `rgb(${Math.floor(color[0]*0.9)},${Math.floor(color[1]*0.9)},${Math.floor(color[2]*0.9)})`;
+  ctx.fillRect(left - w * 0.06, top - h * 0.10, w * 1.12, h * 0.16);
+
+  ctx.fillStyle = `rgb(${rib[0]},${rib[1]},${rib[2]})`;
+  ctx.fillRect(gx0 - w * 0.08, top, w * 0.16, h);
+  ctx.fillRect(left, top + h * 0.42, w, h * 0.14);
+
+  const bowY = top - h * 0.10;
+  const bowR = w * 0.20;
+  ctx.fillStyle = `rgb(${rib[0]},${rib[1]},${rib[2]})`;
+  ctx.beginPath();
+  ctx.ellipse(gx0 - bowR * 0.75, bowY - bowR * 0.35, bowR * 0.75, bowR * 0.45, -0.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(gx0 + bowR * 0.75, bowY - bowR * 0.35, bowR * 0.75, bowR * 0.45, 0.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(gx0, bowY - bowR * 0.15, bowR * 0.38, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawGifts(cx, groundY, baseSize, t) {
+  if (stage < 3) { giftRects = []; return; }
+
+  giftRects = [];
+  for (const gf of GIFTS) {
+    const gx0 = cx + gf.dx * baseSize;
+    const gy0 = groundY + gf.dy * baseSize;
+    const w = gf.w * baseSize;
+    const h = gf.h * baseSize;
+
+    drawGiftBox(gx0, gy0, w, h, gf.color, gf.rib, gf.seed, t, gf.clickable);
+
+    giftRects.push({
+      x: gx0 - w / 2 - 6,
+      y: gy0 - h - 6,
+      w: w + 12,
+      h: h + 12,
+      clickable: gf.clickable
+    });
+  }
+}
+
+// ====== ФОН ======
+function drawBackground(t) {
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, "#050818");
+  sky.addColorStop(0.55, "#0a1030");
+  sky.addColorStop(1, "#101a3a");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, H);
+
+  for (let i = 0; i < 60; i++) {
+    const sx = hash(i * 1.3, 7.7) * W;
+    const sy = hash(i * 2.1, 3.3) * H * 0.6;
+    const tw = 0.4 + 0.6 * Math.abs(Math.sin(t * 1.5 + i));
+    ctx.fillStyle = `rgba(200,220,255,${0.15 * tw})`;
+    ctx.fillRect(sx, sy, 1.5, 1.5);
+  }
+
+  ctx.fillStyle = "#0c1430";
+  ctx.beginPath();
+  ctx.moveTo(0, H * 0.80);
+  for (let x = 0; x <= W; x += 40) {
+    const y = H * 0.80 + Math.sin(x * 0.01) * 12 + Math.sin(x * 0.023) * 7;
+    ctx.lineTo(x, y);
+  }
+  ctx.lineTo(W, H);
+  ctx.lineTo(0, H);
+  ctx.closePath();
+  ctx.fill();
+
+  const trees = [
+    { x: 0.04, s: 1.00 },
+    { x: 0.10, s: 0.80 },
+    { x: 0.16, s: 1.10 },
+    { x: 0.23, s: 0.70 },
+    { x: 0.30, s: 0.90 },
+    { x: 0.70, s: 0.85 },
+    { x: 0.77, s: 1.05 },
+    { x: 0.84, s: 0.75 },
+    { x: 0.90, s: 1.00 },
+    { x: 0.96, s: 0.80 },
+  ];
+  for (const tr of trees) {
+    const bx = W * tr.x;
+    const by = H * 0.80;
+    const hgt = H * 0.10 * tr.s;
+    const wid = hgt * 0.38;
+    drawSnowyTree(bx, by, hgt, wid, 0.75);
+  }
+
+  drawRabbit(W * 0.86, H * 0.76, Math.min(W, H) * 0.09, t, rabbitPetAnim, rabbitHovered);
+}
+
+// ====== РЕНДЕР ======
+function build(t) {
+  drawBackground(t);
+
+  ctx.font = "12px 'Courier New', monospace";
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "center";
+  for (const s of SNOW) {
+    s.y += s.speed * 0.01;
+    s.x += s.drift * 0.01;
+    if (s.y > 1) { s.y = 0; s.x = Math.random(); }
+    if (s.x < 0) s.x = 1;
+    if (s.x > 1) s.x = 0;
+    ctx.fillStyle = `rgba(210,235,255,${s.alpha})`;
+    ctx.fillText(s.char, s.x * W, s.y * H);
+  }
+
+  ctx.font = FONT;
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "center";
+
+  const g = growth;
+  const baseSize = Math.min(W, H) * (0.16 + 0.22 * g);
+  const cx = W / 2;
+  const groundY = H * 0.74;
+  const cy = groundY - baseSize * TREE_BOTTOM * 1.15;
+
+  const source = decrypted ? SECRET_CHARS : SECRET_BITS.split("");
+  const srcLen = source.length;
+
+  drawGifts(cx, groundY, baseSize, t);
+
+  const stumpW = baseSize * 0.16;
+  const stumpTop = groundY - baseSize * 0.14;
+  const stumpBottom = groundY + baseSize * 0.06;
+  let stumpK = 0;
+  for (let gy = 0; gy < rows; gy++) {
+    const py = gy * CELL_H + CELL_H / 2;
+    if (py < stumpTop || py > stumpBottom) continue;
+    for (let gx = 0; gx < cols; gx++) {
+      const px = gx * CELL_W + CELL_W / 2;
+      if (Math.abs(px - cx) > stumpW) continue;
+      const ch = source[stumpK % srcLen];
+      stumpK++;
+      const edge = 1 - Math.abs(px - cx) / stumpW;
+      const v = 0.35 + 0.55 * edge;
+      const r = Math.floor(95 + 95 * v);
+      const gr = Math.floor(55 + 55 * v);
+      const b = Math.floor(20 + 30 * v);
+      if (ch !== " ") {
+        ctx.fillStyle = `rgba(${r},${gr},${b},${0.45 + 0.5 * v})`;
+        ctx.fillText(ch, px, py);
+      }
     }
-    draw();
+  }
+
+  const cells = [];
+  for (let gy = 0; gy < rows; gy++) {
+    for (let gx = 0; gx < cols; gx++) {
+      const px = gx * CELL_W + CELL_W / 2;
+      const py = gy * CELL_H + CELL_H / 2;
+      const nx = (px - cx) / baseSize;
+      const ny = (py - cy) / (baseSize * 1.15);
+      const v = treeAt(nx, ny, t, g);
+      if (v <= 0.05) continue;
+      cells.push({ gx, gy, px, py, nx, ny, v });
+    }
+  }
+
+  for (let k = 0; k < cells.length; k++) {
+    const c = cells[k];
+    const ch = source[k % srcLen];
+    const r = Math.floor(20 + 140 * c.v);
+    const gr = Math.floor(120 + 120 * c.v);
+    const b = Math.floor(40 + 70 * c.v);
+    const a = 0.25 + 0.75 * c.v;
+
+    if (ch !== " ") {
+      ctx.fillStyle = `rgba(${r},${gr},${b},${a})`;
+      ctx.fillText(ch, c.px, c.py);
+    }
+
+    const bulb = bulbAt(c.nx, c.ny, t, g);
+    if (bulb >= 0) {
+      const bc = BULB_COLORS[bulb];
+      const bch = BULB_CHARS[Math.floor(hash(c.gx, c.gy) * BULB_CHARS.length)];
+      const flicker = 0.65 + 0.35 * Math.sin(t * 5 + c.gx * 0.6 + c.gy * 0.4);
+      ctx.fillStyle = `rgba(${bc[0]},${bc[1]},${bc[2]},${flicker})`;
+      ctx.fillText(bch, c.px, c.py);
+    }
+
+    const toy = toyAt(c.gx, c.gy, c.nx, c.ny, g);
+    if (toy) {
+      const pulse = 0.75 + 0.25 * Math.sin(t * 3 + toy.seed * 20);
+      const tc = toy.color;
+      ctx.fillStyle = `rgba(${tc[0]},${tc[1]},${tc[2]},${pulse})`;
+      ctx.font = "12px 'Courier New', monospace";
+      ctx.fillText(toy.char, c.px, c.py);
+      ctx.font = FONT;
+    }
+  }
+
+  if (hasStar) {
+    const topNy = treeTop(g);
+    const starX = cx;
+    const starY = cy + topNy * baseSize * 1.15 - 6;
+    const pulse = 0.8 + 0.2 * Math.sin(t * 3);
+    ctx.globalCompositeOperation = "lighter";
+    const grad = ctx.createRadialGradient(starX, starY, 0, starX, starY, 28);
+    grad.addColorStop(0, `rgba(255,255,200,${0.95 * pulse})`);
+    grad.addColorStop(0.45, `rgba(255,220,100,${0.5 * pulse})`);
+    grad.addColorStop(1, "rgba(255,180,50,0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(starX, starY, 28, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalCompositeOperation = "source-over";
+
+    ctx.font = "24px 'Courier New', monospace";
+    ctx.fillStyle = "rgba(255,250,210,0.95)";
+    ctx.fillText("★", starX, starY);
+  }
+}
+
+// ====== ПОПАДАНИЕ В КРОЛИКА ======
+function isRabbitHit(mx, my) {
+  const rx = W * 0.86;
+  const ry = H * 0.76;
+  const s = Math.min(W, H) * 0.09;
+  const ex = (mx - rx) / (s * 0.65);
+  const ey = (my - (ry - s * 0.25)) / (s * 1.15);
+  return ex * ex + ey * ey <= 1;
+}
+
+// ====== КЛИК / ТАП ======
+function handlePointer(e) {
+  const rect = canvas.getBoundingClientRect();
+  const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+  const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+  const mx = clientX - rect.left;
+  const my = clientY - rect.top;
+
+  if (isRabbitHit(mx, my)) {
+    petRabbit();
+    return;
+  }
+
+  if (stage < 3) return;
+  for (const r of giftRects) {
+    if (mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h) {
+      if (r.clickable) openTicket();
+      else showMiss();
+      return;
+    }
+  }
+}
+
+// Используем pointerdown для отзывчивости на тач-устройствах
+if (window.PointerEvent) {
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse') return; // мышь обработаем click'ом
+    handlePointer(e);
+  });
+  canvas.addEventListener('click', handlePointer);
+} else {
+  canvas.addEventListener('click', handlePointer);
+  canvas.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    handlePointer(e);
+  }, { passive: false });
+}
+
+canvas.addEventListener('mousemove', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+
+  let cursor = 'default';
+  if (isRabbitHit(mx, my)) {
+    cursor = 'pointer';
+    if (!rabbitHovered) {
+      rabbitHovered = true;
+      showRabbitHint();
+    }
+  } else {
+    if (rabbitHovered) {
+      rabbitHovered = false;
+      hideRabbitHint();
+    }
+    if (stage >= 3) {
+      for (const r of giftRects) {
+        if (mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h) {
+          if (r.clickable) cursor = 'pointer';
+          break;
+        }
+      }
+    }
+  }
+  canvas.style.cursor = cursor;
+});
+
+canvas.addEventListener('mouseleave', () => {
+  if (rabbitHovered) {
+    rabbitHovered = false;
+    hideRabbitHint();
+  }
+});
+
+// ====== АНИМАЦИЯ ПЕТА ======
+let petStart = 0;
+const PET_DUR = 600;
+function petLoop(now) {
+  if (rabbitPetAnim > 0) {
+    const k = (now - petStart) / PET_DUR;
+    if (k >= 1) {
+      rabbitPetAnim = 0;
+    } else {
+      rabbitPetAnim = 1 - k;
+    }
+    requestAnimationFrame(petLoop);
+  }
+}
+function petRabbit() {
+  petStart = performance.now();
+  rabbitPetAnim = 1;
+  requestAnimationFrame(petLoop);
+  const phrase = RABBIT_PHRASES[Math.floor(Math.random() * RABBIT_PHRASES.length)];
+  showRabbitSpeech(phrase);
+}
+
+// Позиционируем облачко и подсказку при ресайзе
+function updateRabbitOverlays() {
+  positionRabbitSpeech();
+  positionRabbitHint();
+}
+window.addEventListener('resize', updateRabbitOverlays);
+updateRabbitOverlays();
+
+const start = performance.now();
+let last = 0;
+function loop(now) {
+  const t = (now - start) / 1000;
+  if (now - last > 50) {
+    build(t);
+    last = now;
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
 </script>
 </body>
 </html>
