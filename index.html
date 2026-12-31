@@ -10,7 +10,7 @@
     html, body {
       width: 100%;
       height: 100%;
-      background: #050507;
+      background: radial-gradient(circle at 50% 45%, #160711 0%, #050507 72%);
       color: #fff;
       overflow: hidden;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -22,17 +22,17 @@
     }
     .title {
       position: fixed;
-      top: 50%;
+      bottom: 8%;
       left: 50%;
-      transform: translate(-50%, -50%);
+      transform: translateX(-50%);
       z-index: 2;
       text-align: center;
-      font-size: clamp(22px, 5.5vw, 34px);
+      font-size: clamp(20px, 5vw, 32px);
       font-weight: 700;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.08em;
       white-space: nowrap;
       pointer-events: none;
-      background: linear-gradient(115deg, #fff3b0 0%, #ffd166 32%, #f4a226 62%, #fff0a8 100%);
+      background: linear-gradient(115deg, #fff3b0 0%, #ffd166 35%, #f4a226 65%, #fff0a8 100%);
       background-size: 220% auto;
       -webkit-background-clip: text;
       background-clip: text;
@@ -47,7 +47,6 @@
       background: #ffd166;
       margin-left: 4px;
       vertical-align: -2px;
-      box-shadow: 0 0 10px rgba(255, 209, 102, 0.85);
       animation: blink 0.8s steps(1) infinite;
     }
     @keyframes blink { 50% { opacity: 0; } }
@@ -74,8 +73,8 @@
     const ctx = canvas.getContext('2d');
     const typedEl = document.getElementById('typed');
 
-    const PHRASE = 'для тебя';
-    const TEXT_SOURCE = (PHRASE + ' ').repeat(40);
+    const PHRASE = 'для тебя ';
+    const TEXT_SOURCE = PHRASE.repeat(80);
     const TITLE_TEXT = 'для тебя';
 
     let w, h, dpr;
@@ -90,29 +89,50 @@
     window.addEventListener('resize', resize);
     resize();
 
+    // Спиральные слои лепестков розы (вместо раскрытого конуса)
     const points = [];
-    const uSteps = 44;
-    const vSteps = 20;
-    for (let i = 0; i <= uSteps; i++) {
-      const u = (i / uSteps) * Math.PI * 2;
-      for (let j = 0; j <= vSteps; j++) {
-        const v = j / vSteps;
-        const petals = 5.5;
-        const angle = petals * u;
-        const maxR = 1.15 * Math.pow(Math.sin(v * Math.PI * 0.5), 0.7);
-        const ripple = 0.16 * Math.sin(angle * 2 + v * 4);
-        const r = maxR * (0.65 + 0.35 * Math.cos(u * 3)) + ripple * v;
+    const layers = 7;
+    const uSteps = 72;
+    const vSteps = 14;
 
-        const x = r * Math.cos(u);
-        const z = r * Math.sin(u);
-        const y = -0.95 * Math.pow(v, 1.35) + 0.35 * Math.cos(v * Math.PI) * (1 - 0.4 * r);
+    for (let l = 0; l < layers; l++) {
+      const lt = l / (layers - 1); // 0 = центр, 1 = внешние лепестки
+      const petals = 3 + Math.floor(lt * 4);
+      const baseRadius = 0.16 + lt * 0.92;
+      const cupHeight = 0.25 + lt * 0.85;
+      const phase = l * 1.15;
 
-        points.push({ x, y, z, v, seed: i * 97 + j * 31 });
+      for (let i = 0; i < uSteps; i++) {
+        const u = (i / uSteps) * Math.PI * 2;
+        const lobe = Math.pow(0.5 + 0.5 * Math.cos(petals * u + phase), 0.55);
+
+        for (let j = 0; j <= vSteps; j++) {
+          const v = j / vSteps; // 0 = низ лепестка, 1 = верхний край
+          const curl = Math.sin(v * Math.PI * 0.85);
+          const rimFold = Math.pow(v, 2.2) * 0.22 * (0.4 + 0.6 * lobe);
+
+          const r = baseRadius * (0.35 + 0.65 * v) * (0.72 + 0.36 * lobe) + rimFold;
+          const twist = u + v * (0.65 - 0.25 * lt) + l * 0.35;
+
+          const x = r * Math.cos(twist);
+          const z = r * Math.sin(twist);
+          const y = (0.65 - v * cupHeight) - 0.18 * (1 - curl) * lt + 0.12 * lobe * v;
+
+          points.push({
+            x,
+            y,
+            z,
+            v,
+            lt,
+            edge: lobe,
+            seed: l * 1000 + i * 37 + j * 13
+          });
+        }
       }
     }
 
     const start = performance.now();
-    const CYCLE = 15.0;
+    const CYCLE = 16.0;
 
     function lerp(a, b, t) {
       return a + (b - a) * t;
@@ -120,84 +140,83 @@
 
     function draw(now) {
       const t = ((now - start) / 1000) % CYCLE;
-
-      const charsShown = Math.min(TITLE_TEXT.length, Math.floor(t * 7.5));
+      const charsShown = Math.min(TITLE_TEXT.length, Math.floor(t * 7));
       typedEl.textContent = TITLE_TEXT.slice(0, charsShown);
 
-      let dissolve = 0;
-      if (t > 11.2) {
-        dissolve = Math.min(1, (t - 11.2) / 2.6);
-      }
+      const dissolve = t > 12.2 ? Math.min(1, (t - 12.2) / 2.6) : 0;
 
-      ctx.fillStyle = `rgba(5, 5, 7, ${dissolve > 0 ? 0.22 : 0.42})`;
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = `rgba(5, 5, 7, ${dissolve > 0 ? 0.24 : 0.48})`;
       ctx.fillRect(0, 0, w, h);
 
-      const bloom = 0.5 + 0.5 * Math.sin(t * 1.4);
-      const yaw = t * 0.55;
-      const pitch = 0.52 + 0.08 * Math.sin(t * 0.9);
+      const bloom = 0.5 + 0.5 * Math.sin(t * 1.3);
+      const yaw = t * 0.48;
+      const pitch = 0.68 + 0.08 * Math.sin(t * 0.8);
 
       const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
       const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
 
-      const scale = Math.min(w, h) * 0.27;
+      const scale = Math.min(w, h) * 0.34;
       const cx = w * 0.5;
-      const cy = h * 0.52;
+      const cy = h * 0.46;
 
-      ctx.font = '600 10px ui-monospace, monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
+      // Мягкое свечение под бутоном
+      const glow = ctx.createRadialGradient(cx, cy, 10, cx, cy, scale * 1.15);
+      glow.addColorStop(0, `rgba(255, 45, 110, ${0.22 + 0.1 * bloom})`);
+      glow.addColorStop(0.55, `rgba(140, 12, 56, ${0.09 + 0.05 * bloom})`);
+      glow.addColorStop(1, 'rgba(5, 5, 7, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, w, h);
 
       const projected = [];
       for (let i = 0; i < points.length; i++) {
         const p = points[i];
 
-        let x1 = p.x * cosY - p.z * sinY;
-        let z1 = p.x * sinY + p.z * cosY;
-        let y1 = p.y;
+        const x1 = p.x * cosY - p.z * sinY;
+        const z1 = p.x * sinY + p.z * cosY;
+        const y1 = p.y;
 
-        let y2 = y1 * cosP - z1 * sinP;
-        let z2 = y1 * sinP + z1 * cosP;
+        const y2 = y1 * cosP - z1 * sinP;
+        const z2 = y1 * sinP + z1 * cosP;
 
-        const fov = 3.2;
-        const depth = fov / (fov + z2 + 1.5);
+        const fov = 3.4;
+        const depth = fov / (fov + z2 + 1.8);
 
         let sx = cx + x1 * scale * depth;
         let sy = cy + y2 * scale * depth;
 
         if (dissolve > 0) {
           const ang = p.seed * 13.7;
-          const drift = dissolve * dissolve * 260;
-          sx += Math.cos(ang) * drift + Math.sin(t * 3 + p.seed) * dissolve * 18;
-          sy += Math.sin(ang) * drift - dissolve * 90;
+          const drift = dissolve * dissolve * 240;
+          sx += Math.cos(ang) * drift;
+          sy += Math.sin(ang) * drift - dissolve * 70;
         }
 
-        projected.push({ sx, sy, z2, depth, v: p.v, i });
+        projected.push({ sx, sy, z2, depth, v: p.v, lt: p.lt, edge: p.edge, k: i });
       }
 
       projected.sort((a, b) => a.z2 - b.z2);
 
-      ctx.save();
-      ctx.shadowColor = `rgba(255, 45, 110, ${0.45 + 0.35 * bloom})`;
-      ctx.shadowBlur = 12 + bloom * 10;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
 
-      for (let k = 0; k < projected.length; k++) {
-        const item = projected[k];
-        const alpha = Math.max(0, Math.min(1, (item.depth - 0.35) * 1.15) * (1 - dissolve * 0.92));
-        if (alpha <= 0.03) continue;
+      for (let idx = 0; idx < projected.length; idx++) {
+        const item = projected[idx];
+        const alpha = Math.max(0, Math.min(1, (item.depth - 0.35) * 1.25) * (1 - dissolve * 0.92));
+        if (alpha <= 0.04) continue;
 
-        const ch = TEXT_SOURCE[(k + Math.floor(t * 14)) % (TEXT_SOURCE.length - 1)];
+        const ch = TEXT_SOURCE[(idx + Math.floor(t * 10)) % (TEXT_SOURCE.length - 1)];
+        const fontSize = Math.max(7, Math.min(12, 8.5 * item.depth));
+        ctx.font = `600 ${fontSize.toFixed(1)}px ui-monospace, monospace`;
 
-        const depthMix = Math.max(0, Math.min(1, (item.z2 + 1.2) / 2.4));
-        const mix = Math.max(0, Math.min(1, depthMix * 0.72 + (1 - item.v) * 0.28));
-
-        const r = Math.round(lerp(175, 255, mix));
-        const g = Math.round(lerp(12, 132, Math.pow(mix, 1.35)));
-        const b = Math.round(lerp(42, 185, Math.pow(mix, 1.15)));
+        const shade = Math.max(0, Math.min(1, (item.z2 + 1.2) / 2.4 * 0.65 + item.v * 0.35));
+        const r = Math.round(lerp(135, 255, shade));
+        const g = Math.round(lerp(8, 118, Math.pow(shade, 1.5)));
+        const b = Math.round(lerp(34, 168, Math.pow(shade, 1.2)));
 
         ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(3)})`;
         ctx.fillText(ch, item.sx, item.sy);
       }
-      ctx.restore();
 
       requestAnimationFrame(draw);
     }
