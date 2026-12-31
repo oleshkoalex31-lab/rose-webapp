@@ -2,13 +2,10 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>для тебя</title>
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { width: 100%; height: 100%; background: #030305; overflow: hidden; font-family: monospace; }
-    canvas { display: block; width: 100vw; height: 100vh; }
+    body { background: #030305; margin: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; height: 100vh; }
+    canvas { width: 100vw; height: 100vh; }
   </style>
 </head>
 <body>
@@ -24,43 +21,42 @@
       w = window.innerWidth; h = window.innerHeight;
       canvas.width = w * 2; canvas.height = h * 2;
       ctx.setTransform(2, 0, 0, 2, 0, 0);
-      cellH = Math.min(12, h / 50); cellW = cellH * 0.6;
+      cellH = 10; cellW = 6.5;
       cols = Math.floor(w / cellW); rows = Math.floor(h / cellH);
       scale = Math.min(w, h) * 0.4;
     }
     window.addEventListener('resize', resize); resize();
 
-    function petal(layer, i, u, v, bloom, t) {
-      const phi = (2 * Math.PI * i) / LAYERS[layer] + layer * 0.1;
-      const length = (0.2 + layer * 0.15) * (0.5 + 0.5 * bloom);
-      const tilt = 0.5 + 0.2 * Math.sin(t * 0.5);
-      const along = 0.1 + u * length;
-      const across = (v - 0.5) * length * Math.sin(Math.PI * u);
-      const [rx, ry] = [along * Math.cos(tilt), across];
-      const [x, y] = [rx * Math.cos(phi) - ry * Math.sin(phi), rx * Math.sin(phi) + ry * Math.cos(phi)];
-      return { x, y, z: layer + u, edgeFade: Math.sin(Math.PI * u) * Math.sin(Math.PI * v) };
+    function petal(layer, i, u, v, bloom) {
+      const phi = (2 * Math.PI * i) / LAYERS[layer];
+      const length = (0.3 + layer * 0.1) * (0.6 + 0.4 * bloom);
+      const width = length * Math.sin(Math.PI * u) * 0.8;
+      const along = 0.15 + u * length;
+      const across = (v - 0.5) * width;
+      const tilt = 0.5;
+      const [x, y] = [along * Math.cos(tilt) - across * Math.sin(tilt), along * Math.sin(tilt) + across * Math.cos(tilt)];
+      return { x: x * Math.cos(phi) - y * Math.sin(phi), y: x * Math.sin(phi) + y * Math.cos(phi), z: layer };
     }
 
     function render(now) {
-      const t = now / 1000;
+      const t = now / 2000;
       ctx.fillStyle = '#030305';
       ctx.fillRect(0, 0, w, h);
-      const bloom = 0.5 + 0.5 * Math.sin(t * 0.5);
-      
-      ctx.font = `600 ${cellH}px monospace`;
+      const bloom = 0.7 + 0.3 * Math.sin(t);
+
+      ctx.font = `600 12px monospace`;
       ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
 
       for (let l = 0; l < LAYERS.length; l++) {
         for (let i = 0; i < LAYERS[l]; i++) {
-          for (let u = 0; u < 1; u += 0.1) {
-            for (let v = 0; v < 1; v += 0.1) {
-              const p = petal(l, i, u, v, bloom, t);
+          for (let u = 0; u < 1; u += 0.08) {
+            for (let v = 0; v < 1; v += 0.08) {
+              const p = petal(l, i, u, v, bloom);
               const px = Math.floor((w / 2 + p.x * scale) / cellW);
               const py = Math.floor((h / 2 + p.y * scale) / cellH);
               
-              const hue = 320 + Math.sin(t + l) * 30;
-              ctx.fillStyle = `hsla(${hue}, 100%, 50%, ${p.edgeFade})`;
+              // Глубокий розовый цвет
+              ctx.fillStyle = `rgba(255, 50, 150, ${0.4 + 0.6 * Math.sin(t + l)})`;
               ctx.fillText(WORD[(i + l) % WORD.length], px * cellW, py * cellH);
             }
           }
