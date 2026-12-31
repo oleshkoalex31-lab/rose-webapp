@@ -1093,12 +1093,11 @@ function build(t) {
   ctx.textAlign = "center";
 
   const g = growth;
-  // На телефоне увеличиваем ёлку и поднимаем её, чтобы пенёк был виден
   const isPhone = W < 520;
-  const sizeScale = isPhone ? 1.18 : 1.0;
+  const sizeScale = isPhone ? 1.08 : 1.0;
   const baseSize = Math.min(W, H) * (0.16 + 0.22 * g) * sizeScale;
   const cx = W / 2;
-  const groundY = H * (isPhone ? 0.66 : 0.74);
+  const groundY = H * (isPhone ? 0.71 : 0.74);
   const cy = groundY - baseSize * TREE_BOTTOM * 1.15;
 
   const source = decrypted ? SECRET_CHARS : SECRET_BITS.split("");
