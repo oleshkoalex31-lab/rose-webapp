@@ -10,218 +10,400 @@
     html, body {
       width: 100%;
       height: 100%;
-      background: radial-gradient(circle at 50% 45%, #160711 0%, #050507 72%);
-      color: #fff;
+      background: radial-gradient(circle at 50% 38%, #2b0b19 0%, #0d070c 58%, #050406 100%);
       overflow: hidden;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      touch-action: none;
+      font-family: "Inter", system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
     }
-    canvas {
-      display: block;
-      width: 100vw;
-      height: 100vh;
-    }
-    .title {
+    #app { position: fixed; inset: 0; }
+
+    .hud-top {
       position: fixed;
-      bottom: 8%;
+      top: 16px;
       left: 50%;
       transform: translateX(-50%);
-      z-index: 2;
-      text-align: center;
-      font-size: clamp(20px, 5vw, 32px);
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      white-space: nowrap;
+      z-index: 3;
+      display: flex;
+      gap: 8px;
+      align-items: center;
       pointer-events: none;
-      background: linear-gradient(115deg, #fff3b0 0%, #ffd166 35%, #f4a226 65%, #fff0a8 100%);
-      background-size: 220% auto;
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-      animation: goldShift 4s linear infinite;
-      filter: drop-shadow(0 0 14px rgba(255, 198, 64, 0.55));
+    }
+    .pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      color: rgba(255, 240, 246, 0.78);
+      background: rgba(15, 10, 14, 0.55);
+      border: 1px solid rgba(255, 190, 210, 0.16);
+      backdrop-filter: blur(8px);
+      white-space: nowrap;
+    }
+
+    .caption-wrap {
+      position: fixed;
+      bottom: 6.5%;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 3;
+      width: min(92vw, 460px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      pointer-events: none;
+    }
+    .caption-card {
+      width: 100%;
+      padding: 12px 18px;
+      border-radius: 18px;
+      text-align: center;
+      background: rgba(10, 7, 10, 0.72);
+      border: 1px solid rgba(255, 214, 130, 0.28);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), inset 0 0 24px rgba(255, 180, 90, 0.06);
+      backdrop-filter: blur(12px);
+    }
+    .title {
+      font-size: clamp(20px, 5vw, 30px);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      line-height: 1.2;
+      color: #ffe8a3;
+      text-shadow: 0 2px 14px rgba(255, 185, 65, 0.35);
+      min-height: 1.2em;
+    }
+    .sub {
+      margin-top: 4px;
+      font-size: 12.5px;
+      color: rgba(255, 228, 236, 0.72);
+      letter-spacing: 0.02em;
     }
     .cursor {
       display: inline-block;
       width: 2px;
-      height: 1.05em;
+      height: 0.95em;
       background: #ffd166;
-      margin-left: 4px;
-      vertical-align: -2px;
-      animation: blink 0.8s steps(1) infinite;
+      margin-left: 3px;
+      vertical-align: -1px;
+      animation: blink 0.85s steps(1) infinite;
     }
     @keyframes blink { 50% { opacity: 0; } }
-    @keyframes goldShift {
-      0% { background-position: 0% center; }
-      100% { background-position: 220% center; }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
     }
+    button.btn {
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 214, 130, 0.35);
+      background: rgba(28, 16, 22, 0.82);
+      color: #ffe9b3;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+    button.btn:active { transform: scale(0.96); }
+    button.btn:hover { background: rgba(52, 24, 38, 0.9); }
   </style>
 </head>
 <body>
-  <div class="title"><span id="typed"></span><span class="cursor"></span></div>
-  <canvas id="c"></canvas>
+  <div id="app"></div>
 
-  <script>
+  <div class="hud-top">
+    <div class="pill">тяни — крутить · двойной тап — пульс</div>
+  </div>
+
+  <div class="caption-wrap">
+    <div class="caption-card">
+      <div class="title"><span id="typed"></span><span class="cursor"></span></div>
+      <div class="sub" id="sub">пусть этот цветок будет немного теплее обычного дня</div>
+    </div>
+    <div class="actions">
+      <button class="btn" id="nextPhrase">другая фраза</button>
+      <button class="btn" id="toggleBloom">раскрыть / собрать</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'https://unpkg.com/three@0.169.0/build/three.module.js';
+
     const tg = window.Telegram?.WebApp;
     if (tg) {
       tg.ready();
       tg.expand();
-      tg.setBackgroundColor('#050507');
-      tg.setHeaderColor('#050507');
+      tg.setBackgroundColor('#050406');
+      tg.setHeaderColor('#050406');
     }
 
-    const canvas = document.getElementById('c');
-    const ctx = canvas.getContext('2d');
+    const PHRASES = [
+      { main: 'для тебя 🌸', sub: 'пусть этот цветок будет немного теплее обычного дня' },
+      { main: 'с заботой и теплом', sub: 'маленький цифровой букет, который не завянет' },
+      { main: 'просто так ✨', sub: 'иногда повод не нужен' }
+    ];
+
+    let phraseIdx = 0;
     const typedEl = document.getElementById('typed');
+    const subEl = document.getElementById('sub');
+    let typingTimer = null;
 
-    const PHRASE = 'для тебя ';
-    const TEXT_SOURCE = PHRASE.repeat(80);
-    const TITLE_TEXT = 'для тебя';
-
-    let w, h, dpr;
-    function resize() {
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      w = canvas.clientWidth;
-      h = canvas.clientHeight;
-      canvas.width = w * dpr;
-      canvas.height = h * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    function typePhrase(text) {
+      clearInterval(typingTimer);
+      typedEl.textContent = '';
+      let i = 0;
+      typingTimer = setInterval(() => {
+        i++;
+        typedEl.textContent = text.slice(0, i);
+        if (i >= text.length) clearInterval(typingTimer);
+      }, 55);
     }
-    window.addEventListener('resize', resize);
-    resize();
 
-    // Спиральные слои лепестков розы (вместо раскрытого конуса)
-    const points = [];
-    const layers = 7;
-    const uSteps = 72;
-    const vSteps = 14;
+    function applyPhrase(idx) {
+      const p = PHRASES[idx % PHRASES.length];
+      subEl.textContent = p.sub;
+      typePhrase(p.main);
+    }
 
-    for (let l = 0; l < layers; l++) {
-      const lt = l / (layers - 1); // 0 = центр, 1 = внешние лепестки
-      const petals = 3 + Math.floor(lt * 4);
-      const baseRadius = 0.16 + lt * 0.92;
-      const cupHeight = 0.25 + lt * 0.85;
-      const phase = l * 1.15;
+    applyPhrase(0);
 
-      for (let i = 0; i < uSteps; i++) {
-        const u = (i / uSteps) * Math.PI * 2;
-        const lobe = Math.pow(0.5 + 0.5 * Math.cos(petals * u + phase), 0.55);
+    document.getElementById('nextPhrase').addEventListener('click', () => {
+      phraseIdx = (phraseIdx + 1) % PHRASES.length;
+      applyPhrase(phraseIdx);
+    });
 
-        for (let j = 0; j <= vSteps; j++) {
-          const v = j / vSteps; // 0 = низ лепестка, 1 = верхний край
-          const curl = Math.sin(v * Math.PI * 0.85);
-          const rimFold = Math.pow(v, 2.2) * 0.22 * (0.4 + 0.6 * lobe);
+    const container = document.getElementById('app');
+    const scene = new THREE.Scene();
 
-          const r = baseRadius * (0.35 + 0.65 * v) * (0.72 + 0.36 * lobe) + rimFold;
-          const twist = u + v * (0.65 - 0.25 * lt) + l * 0.35;
+    const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 1.35, 6.4);
+    camera.lookAt(0, 0.25, 0);
 
-          const x = r * Math.cos(twist);
-          const z = r * Math.sin(twist);
-          const y = (0.65 - v * cupHeight) - 0.18 * (1 - curl) * lt + 0.12 * lobe * v;
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.18;
+    container.appendChild(renderer.domElement);
 
-          points.push({
-            x,
-            y,
-            z,
-            v,
-            lt,
-            edge: lobe,
-            seed: l * 1000 + i * 37 + j * 13
-          });
-        }
+    // Освещение
+    scene.add(new THREE.AmbientLight(0xffcad9, 0.65));
+
+    const keyLight = new THREE.DirectionalLight(0xfff4f7, 2.3);
+    keyLight.position.set(3.2, 5.8, 4.2);
+    scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight(0xff7aa2, 1.1);
+    fillLight.position.set(-4.5, 1.5, 2.5);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight(0xffb3c6, 1.35);
+    rimLight.position.set(0, 3.0, -5.0);
+    scene.add(rimLight);
+
+    const coreLight = new THREE.PointLight(0xff5c8a, 2.2, 5.5);
+    coreLight.position.set(0, 0.75, 0);
+    scene.add(coreLight);
+
+    const flowerGroup = new THREE.Group();
+    scene.add(flowerGroup);
+
+    // Текстура с градиентом лепестка (от тёмного основания к светлому краю)
+    function makePetalTexture(innerHex, midHex, outerHex) {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const g = c.getContext('2d');
+      const grad = g.createLinearGradient(0, 256, 0, 0);
+      grad.addColorStop(0.0, innerHex);
+      grad.addColorStop(0.55, midHex);
+      grad.addColorStop(1.0, outerHex);
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 256, 256);
+
+      // Лёгкие прожилки
+      g.strokeStyle = 'rgba(255, 240, 246, 0.08)';
+      g.lineWidth = 1.2;
+      for (let x = 28; x < 230; x += 22) {
+        g.beginPath();
+        g.moveTo(128, 256);
+        g.quadraticCurveTo(x, 128, x + (x - 128) * 0.25, 0);
+        g.stroke();
       }
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
     }
 
-    const start = performance.now();
-    const CYCLE = 16.0;
+    function createPetalGeometry(width, height, curl, cup, wave) {
+      const segX = 20;
+      const segY = 20;
+      const geo = new THREE.PlaneGeometry(width, height, segX, segY);
+      const pos = geo.attributes.position;
 
-    function lerp(a, b, t) {
-      return a + (b - a) * t;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i);
+        const y = pos.getY(i);
+        const u = x / (width * 0.5);
+        const v = (y + height * 0.5) / height;
+
+        const profile = Math.sin(Math.pow(v, 0.58) * Math.PI) * 0.92 + 0.16 * (1 - v);
+        const nx = x * profile;
+
+        const zCup = -cup * (1 - u * u * 0.85) * Math.sin(v * Math.PI * 0.9);
+        const zCurl = curl * Math.pow(Math.max(0, v - 0.35), 2.0);
+        const zWave = wave * Math.sin(u * Math.PI * 1.5) * Math.pow(v, 1.6);
+        const yMod = y - 0.12 * Math.pow(v, 2.3) * (0.3 + 0.7 * u * u);
+
+        pos.setXYZ(i, nx, yMod, zCup + zCurl + zWave);
+      }
+      geo.computeVertexNormals();
+      return geo;
     }
 
-    function draw(now) {
-      const t = ((now - start) / 1000) % CYCLE;
-      const charsShown = Math.min(TITLE_TEXT.length, Math.floor(t * 7));
-      typedEl.textContent = TITLE_TEXT.slice(0, charsShown);
+    const petals = [];
+    const goldenAngle = 2.3999632;
+    const count = 42;
 
-      const dissolve = t > 12.2 ? Math.min(1, (t - 12.2) / 2.6) : 0;
+    for (let i = 0; i < count; i++) {
+      const t = i / (count - 1);
+      const angle = i * goldenAngle;
 
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.fillStyle = `rgba(5, 5, 7, ${dissolve > 0 ? 0.24 : 0.48})`;
-      ctx.fillRect(0, 0, w, h);
+      const width = 0.65 + t * 1.45;
+      const height = 0.78 + t * 1.12;
+      const curl = 0.10 + t * 0.82;
+      const cup = 0.24 + t * 0.32;
+      const wave = 0.04 + t * 0.14;
 
-      const bloom = 0.5 + 0.5 * Math.sin(t * 1.3);
-      const yaw = t * 0.48;
-      const pitch = 0.68 + 0.08 * Math.sin(t * 0.8);
+      const tex = makePetalTexture(
+        t < 0.4 ? '#4a081d' : '#7a1032',
+        t < 0.5 ? '#b81d4c' : '#d9386a',
+        t > 0.75 ? '#ffb3c9' : '#ff759f'
+      );
 
-      const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
-      const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+      const mat = new THREE.MeshStandardMaterial({
+        map: tex,
+        roughness: 0.38,
+        metalness: 0.04,
+        side: THREE.DoubleSide
+      });
 
-      const scale = Math.min(w, h) * 0.34;
-      const cx = w * 0.5;
-      const cy = h * 0.46;
+      const petal = new THREE.Mesh(createPetalGeometry(width, height, curl, cup, wave), mat);
+      const radius = 0.08 + Math.pow(t, 0.78) * 1.28;
+      const baseY = 0.92 - t * 0.52;
+      const baseRotX = -0.25 - t * 0.98;
 
-      // Мягкое свечение под бутоном
-      const glow = ctx.createRadialGradient(cx, cy, 10, cx, cy, scale * 1.15);
-      glow.addColorStop(0, `rgba(255, 45, 110, ${0.22 + 0.1 * bloom})`);
-      glow.addColorStop(0.55, `rgba(140, 12, 56, ${0.09 + 0.05 * bloom})`);
-      glow.addColorStop(1, 'rgba(5, 5, 7, 0)');
-      ctx.fillStyle = glow;
-      ctx.fillRect(0, 0, w, h);
+      petal.position.set(Math.cos(angle) * radius, baseY, Math.sin(angle) * radius);
+      petal.rotation.y = -angle + Math.PI * 0.5;
+      petal.rotation.x = baseRotX;
 
-      const projected = [];
-      for (let i = 0; i < points.length; i++) {
-        const p = points[i];
+      flowerGroup.add(petal);
+      petals.push({ mesh: petal, t, angle, radius, baseY, baseRotX });
+    }
 
-        const x1 = p.x * cosY - p.z * sinY;
-        const z1 = p.x * sinY + p.z * cosY;
-        const y1 = p.y;
+    // Золотые тычинки в центре
+    const stamenMat = new THREE.MeshStandardMaterial({
+      color: 0xffd166,
+      emissive: 0x6b4400,
+      roughness: 0.35,
+      metalness: 0.4
+    });
+    const stamenGeo = new THREE.SphereGeometry(0.045, 8, 8);
+    for (let s = 0; s < 18; s++) {
+      const a = s * goldenAngle;
+      const r = 0.08 + (s / 18) * 0.22;
+      const dot = new THREE.Mesh(stamenGeo, stamenMat);
+      dot.position.set(Math.cos(a) * r, 0.86 - (s / 18) * 0.14, Math.sin(a) * r);
+      flowerGroup.add(dot);
+    }
 
-        const y2 = y1 * cosP - z1 * sinP;
-        const z2 = y1 * sinP + z1 * cosP;
+    // Стебель и два листа
+    const greenMat = new THREE.MeshStandardMaterial({
+      color: 0x226b3d,
+      roughness: 0.58,
+      side: THREE.DoubleSide
+    });
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.1, 2.7, 14), greenMat);
+    stem.position.set(0, -1.25, 0);
+    flowerGroup.add(stem);
 
-        const fov = 3.4;
-        const depth = fov / (fov + z2 + 1.8);
+    for (let l = 0; l < 2; l++) {
+      const leaf = new THREE.Mesh(createPetalGeometry(0.85, 1.35, 0.32, 0.14, 0.08), greenMat);
+      const side = l === 0 ? 1 : -1;
+      leaf.position.set(side * 0.55, -1.15 - l * 0.35, 0.15);
+      leaf.rotation.y = side * 0.9;
+      leaf.rotation.x = 1.15;
+      leaf.rotation.z = -side * 0.45;
+      flowerGroup.add(leaf);
+    }
 
-        let sx = cx + x1 * scale * depth;
-        let sy = cy + y2 * scale * depth;
+    // Управление
+    let dragging = false, prevX = 0, prevY = 0;
+    let rotY = 0.4, rotX = 0.18, velY = 0.004;
+    let bloomTarget = 1.0;
+    let bloomCurrent = 1.0;
+    let pulseBoost = 0;
 
-        if (dissolve > 0) {
-          const ang = p.seed * 13.7;
-          const drift = dissolve * dissolve * 240;
-          sx += Math.cos(ang) * drift;
-          sy += Math.sin(ang) * drift - dissolve * 70;
-        }
+    document.getElementById('toggleBloom').addEventListener('click', () => {
+      bloomTarget = bloomTarget > 0.7 ? 0.35 : 1.0;
+    });
 
-        projected.push({ sx, sy, z2, depth, v: p.v, lt: p.lt, edge: p.edge, k: i });
+    renderer.domElement.addEventListener('pointerdown', e => {
+      dragging = true;
+      prevX = e.clientX;
+      prevY = e.clientY;
+      velY = 0;
+    });
+    renderer.domElement.addEventListener('dblclick', () => {
+      pulseBoost = 1.0;
+    });
+    window.addEventListener('pointermove', e => {
+      if (!dragging) return;
+      const dx = e.clientX - prevX;
+      const dy = e.clientY - prevY;
+      prevX = e.clientX;
+      prevY = e.clientY;
+      velY = dx * 0.008;
+      rotY += dx * 0.008;
+      rotX = Math.max(-0.55, Math.min(0.65, rotX + dy * 0.006));
+    });
+    window.addEventListener('pointerup', () => { dragging = false; });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+
+      bloomCurrent += (bloomTarget - bloomCurrent) * 0.06;
+      pulseBoost *= 0.93;
+
+      if (!dragging) {
+        rotY += velY + 0.0038;
+        velY *= 0.94;
       }
 
-      projected.sort((a, b) => a.z2 - b.z2);
+      flowerGroup.rotation.y = rotY;
+      flowerGroup.rotation.x = rotX + Math.sin(t * 0.9) * 0.025;
+      const scalePulse = 1 + Math.sin(t * 2.1) * 0.015 + pulseBoost * 0.08;
+      flowerGroup.scale.setScalar(scalePulse);
 
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-
-      for (let idx = 0; idx < projected.length; idx++) {
-        const item = projected[idx];
-        const alpha = Math.max(0, Math.min(1, (item.depth - 0.35) * 1.25) * (1 - dissolve * 0.92));
-        if (alpha <= 0.04) continue;
-
-        const ch = TEXT_SOURCE[(idx + Math.floor(t * 10)) % (TEXT_SOURCE.length - 1)];
-        const fontSize = Math.max(7, Math.min(12, 8.5 * item.depth));
-        ctx.font = `600 ${fontSize.toFixed(1)}px ui-monospace, monospace`;
-
-        const shade = Math.max(0, Math.min(1, (item.z2 + 1.2) / 2.4 * 0.65 + item.v * 0.35));
-        const r = Math.round(lerp(135, 255, shade));
-        const g = Math.round(lerp(8, 118, Math.pow(shade, 1.5)));
-        const b = Math.round(lerp(34, 168, Math.pow(shade, 1.2)));
-
-        ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(3)})`;
-        ctx.fillText(ch, item.sx, item.sy);
+      const breathe = 0.85 + 0.15 * Math.sin(t * 1.4);
+      for (const p of petals) {
+        const factor = (0.45 + 0.55 * bloomCurrent) * (0.94 + 0.06 * breathe * p.t);
+        p.mesh.rotation.x = p.baseRotX * factor;
       }
 
-      requestAnimationFrame(draw);
+      coreLight.intensity = 2.0 + pulseBoost * 3.0 + Math.sin(t * 2.1) * 0.4;
+      renderer.render(scene, camera);
     }
-
-    requestAnimationFrame(draw);
+    animate();
   </script>
 </body>
 </html>
