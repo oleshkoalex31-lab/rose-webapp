@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Ёлка</title>
 <style>
   html, body {
@@ -46,7 +46,7 @@
   #controls {
     position: fixed;
     left: 50%;
-    bottom: 10px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
     transform: translateX(-50%);
     z-index: 10;
     display: flex;
@@ -89,7 +89,7 @@
   #restartBtn {
     position: fixed;
     right: 10px;
-    bottom: 70px;
+    bottom: calc(70px + env(safe-area-inset-bottom, 0px));
     z-index: 30;
     background: #3a2a2a;
     color: #ffd6e6;
@@ -110,7 +110,7 @@
   #decryptBtn {
     position: fixed;
     left: 10px;
-    bottom: 70px;
+    bottom: calc(70px + env(safe-area-inset-bottom, 0px));
     z-index: 20;
     background: rgba(30, 30, 30, 0.85);
     color: #b9b9b9;
@@ -306,7 +306,7 @@
   #missToast {
     position: fixed;
     left: 50%;
-    bottom: 70px;
+    bottom: calc(70px + env(safe-area-inset-bottom, 0px));
     transform: translateX(-50%) translateY(20px);
     z-index: 70;
     background: rgba(40, 10, 10, 0.92);
@@ -396,7 +396,7 @@
   @media (max-width: 520px) {
     #title { font-size: 13px; letter-spacing: 1px; top: 4px; }
     #controls {
-      bottom: 6px;
+      bottom: calc(6px + env(safe-area-inset-bottom, 0px));
       padding: 6px 8px;
       gap: 4px;
       border-radius: 10px;
@@ -408,9 +408,9 @@
       min-height: 32px;
     }
     #stageInfo { font-size: 10px; width: 100%; text-align: center; }
-    #decryptBtn { bottom: 64px; left: 6px; padding: 7px 10px; font-size: 10px; }
-    #restartBtn { bottom: 64px; right: 6px; padding: 7px 10px; font-size: 11px; }
-    #missToast { bottom: 64px; font-size: 12px; }
+    #decryptBtn { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); left: 6px; padding: 7px 10px; font-size: 10px; }
+    #restartBtn { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); right: 6px; padding: 7px 10px; font-size: 11px; }
+    #missToast { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); font-size: 12px; }
     #rabbitSpeech { max-width: 180px; font-size: 11px; }
     #rabbitHint { font-size: 9px; }
     #ticketBox { padding: 14px 14px 12px; }
@@ -419,10 +419,10 @@
     #ticketBox .big { font-size: 16px; }
   }
   @media (max-height: 520px) {
-    #controls { bottom: 4px; padding: 4px 8px; }
+    #controls { bottom: calc(4px + env(safe-area-inset-bottom, 0px)); padding: 4px 8px; }
     #controls button { min-height: 28px; padding: 4px 8px; }
-    #decryptBtn, #restartBtn { bottom: 50px; }
-    #missToast { bottom: 50px; }
+    #decryptBtn, #restartBtn { bottom: calc(50px + env(safe-area-inset-bottom, 0px)); }
+    #missToast { bottom: calc(50px + env(safe-area-inset-bottom, 0px)); }
   }
 </style>
 </head>
@@ -575,7 +575,7 @@ function showMiss() {
 const rabbitSpeech = document.getElementById('rabbitSpeech');
 let rabbitSpeechTimer = null;
 let rabbitPetAnim = 0;
-let rabbitHovered = false;   // объявлено ДО использования
+let rabbitHovered = false;
 
 const RABBIT_PHRASES = [
   "Мрр… приятно! 🐰",
@@ -858,7 +858,6 @@ function drawRabbit(x, y, s, t, petAnim, hovered) {
   const jump = petAnim > 0 ? Math.sin(petAnim * Math.PI) * s * 0.12 : 0;
   const tilt = petAnim > 0 ? Math.sin(petAnim * Math.PI * 2) * 0.08 : 0;
 
-  // Свечение вокруг кролика
   const glowPulse = 0.5 + 0.5 * Math.sin(t * 2.2);
   const glowR = s * (1.25 + 0.12 * glowPulse);
   const glowAlpha = (hovered ? 0.38 : 0.20) + 0.12 * glowPulse;
@@ -1094,9 +1093,12 @@ function build(t) {
   ctx.textAlign = "center";
 
   const g = growth;
-  const baseSize = Math.min(W, H) * (0.16 + 0.22 * g);
+  // На телефоне увеличиваем ёлку и поднимаем её, чтобы пенёк был виден
+  const isPhone = W < 520;
+  const sizeScale = isPhone ? 1.18 : 1.0;
+  const baseSize = Math.min(W, H) * (0.16 + 0.22 * g) * sizeScale;
   const cx = W / 2;
-  const groundY = H * 0.74;
+  const groundY = H * (isPhone ? 0.66 : 0.74);
   const cy = groundY - baseSize * TREE_BOTTOM * 1.15;
 
   const source = decrypted ? SECRET_CHARS : SECRET_BITS.split("");
@@ -1229,10 +1231,9 @@ function handlePointer(e) {
   }
 }
 
-// Используем pointerdown для отзывчивости на тач-устройствах
 if (window.PointerEvent) {
   canvas.addEventListener('pointerdown', (e) => {
-    if (e.pointerType === 'mouse') return; // мышь обработаем click'ом
+    if (e.pointerType === 'mouse') return;
     handlePointer(e);
   });
   canvas.addEventListener('click', handlePointer);
@@ -1302,7 +1303,6 @@ function petRabbit() {
   showRabbitSpeech(phrase);
 }
 
-// Позиционируем облачко и подсказку при ресайзе
 function updateRabbitOverlays() {
   positionRabbitSpeech();
   positionRabbitHint();
