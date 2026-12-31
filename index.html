@@ -1,11 +1,11 @@
+```html
 <!DOCTYPE html>
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title>Flower Animation</title>
     <style>
-        body { margin: 0; background: #000; overflow: hidden; display: flex; justify-content: center; align-items: center; height: 100vh; }
-        canvas { display: block; cursor: none; }
+        body { margin: 0; background: #000; overflow: hidden; height: 100vh; display: flex; justify-content: center; align-items: center; }
+        canvas { width: 100%; height: 100%; }
     </style>
 </head>
 <body>
@@ -22,49 +22,47 @@
     window.addEventListener('resize', resize);
     resize();
 
+    const text = "я:тебя*для:тебя ";
     const particles = [];
-    const textArr = "я:тебя*для:тебя".split('');
-    const petals = 6;
-    const density = 150;
-
+    const petals = 5; // 5 лепестков как на фото
+    
+    // Создаем точки в форме лепестков
     for (let p = 0; p < petals; p++) {
-        for (let i = 0; i < density; i++) {
+        for (let i = 0; i < 400; i++) {
+            const angleBase = (Math.PI * 2 / petals) * p;
             particles.push({
-                petal: p,
-                id: i,
-                char: textArr[Math.floor(Math.random() * textArr.length)],
-                offset: Math.random() * 0.5,
-                speed: 0.02 + Math.random() * 0.02
+                angleBase,
+                // Формула лепестка: используем синус для объема
+                dist: Math.random() * 200,
+                spread: (Math.random() - 0.5) * 0.8,
+                char: text[i % text.length]
             });
         }
     }
 
-    function animate() {
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
+    function draw() {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
         ctx.fillRect(0, 0, w, h);
         
         time += 0.01;
-        const bloom = (Math.sin(time) + 1) / 2; // Эффект дыхания/раскрытия
+        const bloom = (Math.sin(time) + 1) / 2;
 
         particles.forEach(p => {
-            const angleBase = (Math.PI * 2 / petals) * p.petal;
-            const progress = p.id / density;
+            // Раскрытие лепестка
+            const radius = p.dist * (0.5 + bloom * 1.2);
+            const angle = p.angleBase + p.spread * (1 - bloom * 0.5);
             
-            // Математика лепестка
-            const radius = (progress * 250) * (0.5 + bloom);
-            const angle = angleBase + Math.sin(time * p.speed + p.offset) * 0.2;
-
             const x = w / 2 + Math.cos(angle) * radius;
             const y = h / 2 + Math.sin(angle) * radius;
 
-            ctx.fillStyle = `rgba(255, 0, 85, ${0.2 + bloom * 0.8})`;
+            ctx.fillStyle = `rgba(255, 0, 85, ${0.3 + bloom * 0.7})`;
             ctx.font = '12px monospace';
             ctx.fillText(p.char, x, y);
         });
-
-        requestAnimationFrame(animate);
+        requestAnimationFrame(draw);
     }
-    animate();
+    draw();
 </script>
 </body>
 </html>
+```
