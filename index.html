@@ -1,70 +1,48 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8" />
-  <title>для тебя</title>
-  <style>
-    body { background: #030305; margin: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; height: 100vh; }
-    canvas { width: 100vw; height: 100vh; }
-  </style>
+    <meta charset="UTF-8">
+    <style>
+        body { margin: 0; background: #000; overflow: hidden; display: flex; justify-content: center; align-items: center; height: 100vh; }
+        #canvas { filter: drop-shadow(0 0 10px #ff0055); }
+    </style>
 </head>
 <body>
-  <canvas id="c"></canvas>
-  <script>
-    const canvas = document.getElementById('c');
-    const ctx = canvas.getContext('2d');
-    const WORD = 'для тебя';
-    const LAYERS = [5, 7, 9, 11, 13];
-    let w, h, cellH, cellW, cols, rows, scale;
-
-    function resize() {
-      w = window.innerWidth; h = window.innerHeight;
-      canvas.width = w * 2; canvas.height = h * 2;
-      ctx.setTransform(2, 0, 0, 2, 0, 0);
-      cellH = 10; cellW = 6.5;
-      cols = Math.floor(w / cellW); rows = Math.floor(h / cellH);
-      scale = Math.min(w, h) * 0.4;
-    }
-    window.addEventListener('resize', resize); resize();
-
-    function petal(layer, i, u, v, bloom) {
-      const phi = (2 * Math.PI * i) / LAYERS[layer];
-      const length = (0.3 + layer * 0.1) * (0.6 + 0.4 * bloom);
-      const width = length * Math.sin(Math.PI * u) * 0.8;
-      const along = 0.15 + u * length;
-      const across = (v - 0.5) * width;
-      const tilt = 0.5;
-      const [x, y] = [along * Math.cos(tilt) - across * Math.sin(tilt), along * Math.sin(tilt) + across * Math.cos(tilt)];
-      return { x: x * Math.cos(phi) - y * Math.sin(phi), y: x * Math.sin(phi) + y * Math.cos(phi), z: layer };
+<canvas id="canvas"></canvas>
+<script>
+    const canvas = document.getElementById('canvas'), ctx = canvas.getContext('2d');
+    canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+    const text = "я:тебя для:тебя *для*тебя".split(''), particles = [];
+    
+    function heart(t) {
+        const x = 16 * Math.pow(Math.sin(t), 3);
+        const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+        return { x: x * 20 + canvas.width / 2, y: y * 20 + canvas.height / 2 };
     }
 
-    function render(now) {
-      const t = now / 2000;
-      ctx.fillStyle = '#030305';
-      ctx.fillRect(0, 0, w, h);
-      const bloom = 0.7 + 0.3 * Math.sin(t);
-
-      ctx.font = `600 12px monospace`;
-      ctx.textAlign = 'center';
-
-      for (let l = 0; l < LAYERS.length; l++) {
-        for (let i = 0; i < LAYERS[l]; i++) {
-          for (let u = 0; u < 1; u += 0.08) {
-            for (let v = 0; v < 1; v += 0.08) {
-              const p = petal(l, i, u, v, bloom);
-              const px = Math.floor((w / 2 + p.x * scale) / cellW);
-              const py = Math.floor((h / 2 + p.y * scale) / cellH);
-              
-              // Глубокий розовый цвет
-              ctx.fillStyle = `rgba(255, 50, 150, ${0.4 + 0.6 * Math.sin(t + l)})`;
-              ctx.fillText(WORD[(i + l) % WORD.length], px * cellW, py * cellH);
-            }
-          }
+    class Particle {
+        constructor(t) {
+            this.pos = heart(t);
+            this.char = text[Math.floor(Math.random() * text.length)];
+            this.life = Math.random() * 100;
         }
-      }
-      requestAnimationFrame(render);
+        draw() {
+            ctx.fillStyle = `rgba(255, 0, 85, ${Math.sin(this.life/20)})`;
+            ctx.font = '14px monospace';
+            ctx.fillText(this.char, this.pos.x, this.pos.y);
+            this.life += 0.05;
+        }
     }
-    requestAnimationFrame(render);
-  </script>
+
+    for (let i = 0; i < 600; i++) particles.push(new Particle(Math.random() * Math.PI * 2));
+
+    function animate() {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.1)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        particles.forEach(p => p.draw());
+        requestAnimationFrame(animate);
+    }
+    animate();
+</script>
 </body>
 </html>
