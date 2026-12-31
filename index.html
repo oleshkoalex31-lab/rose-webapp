@@ -21,22 +21,21 @@
     }
     .header {
       position: fixed;
-      top: 6%;
+      top: 5.5%;
       left: 50%;
       transform: translateX(-50%);
       z-index: 3;
-      color: #f4eff3;
+      color: #f3eef2;
       font-size: clamp(20px, 5vw, 32px);
       letter-spacing: 0.03em;
       pointer-events: none;
       white-space: nowrap;
-      text-shadow: 0 0 18px rgba(255, 105, 175, 0.22);
     }
     .cursor {
       display: inline-block;
       width: 2px;
       height: 1.02em;
-      background: rgba(244, 239, 243, 0.92);
+      background: rgba(243, 238, 242, 0.9);
       margin-left: 3px;
       vertical-align: -2px;
       animation: blink 0.75s steps(1) infinite;
@@ -64,7 +63,7 @@
     const typedEl = document.getElementById('typed');
 
     const TITLE = 'для тебя:';
-    const WORD = 'для тебя ';
+    const WORD = 'для тебя';
     const LAYERS = [5, 7, 9, 11, 13];
 
     let w = window.innerWidth;
@@ -84,8 +83,8 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       const minSide = Math.min(w, h);
-      cellH = Math.max(7.5, Math.min(11.5, minSide / 62));
-      cellW = cellH * 0.60;
+      cellH = Math.max(7.5, Math.min(11, minSide / 64));
+      cellW = cellH * 0.62;
       cols = Math.max(60, Math.floor(w / cellW));
       rows = Math.max(45, Math.floor(h / cellH));
 
@@ -95,63 +94,65 @@
     window.addEventListener('resize', resize);
     resize();
 
+    function mix(a, b, t) {
+      return a + (b - a) * t;
+    }
+
     function ease(x) {
       x = Math.max(0, Math.min(1, x));
       return x * x * (3 - 2 * x);
     }
 
-    function mix(a, b, t) {
-      return a + (b - a) * t;
-    }
-
-    function rot2(x, y, a) {
+    function rotate2(x, y, a) {
       const c = Math.cos(a), s = Math.sin(a);
       return [x * c - y * s, x * s + y * c];
     }
 
-    // Отдельная округлая долька-лепесток с зазором по краям (как на кадрах bloom.py)
-    function petalSample(layer, i, u, v, bloom) {
+    function petal(layer, i, u, v, bloom) {
       const k = LAYERS[layer];
-      const length = 0.22 + layer * 0.145;
+      const length = 0.22 + layer * 0.14;
       const phi = (2 * Math.PI * i) / k + layer * 0.07;
 
-      const tiltBase = mix(0.66, 0.30 + layer * 0.16, 0.35) + 0.21 * ease(bloom);
-      const curl = 0.34 * (1 - u * 0.45) * (0.55 + 0.45 * bloom);
-      const a = tiltBase + curl * u;
+      const tilt = mix(0.66, 0.30 + layer * 0.16, 0.35) + 0.21 * ease(bloom);
+      const curl = 0.32 * (1 - u * 0.45) * (0.55 + 0.45 * bloom);
+      const a = tilt + curl * u;
 
-      // Сужаем ширину до 0 на начале и конце u, чтобы между лепестками оставались тёмные долины
-      const lobeEnv = Math.pow(Math.sin(Math.PI * u), 0.72);
-      const width = length * lobeEnv * 0.74;
+      const width = length * Math.pow(Math.sin(Math.PI * u), 0.75);
       const along = u * length;
       const across = (v - 0.5) * width;
 
-      const [rx, ry] = rot2(along, across, a);
-      const [x, y] = rot2(rx, ry, phi);
+      const [rx, ry] = rotate2(along, across, a);
+      const [x, y] = rotate2(rx, ry, phi);
+      const z = layer * 0.24 + u * 0.36 - Math.abs(v - 0.5) * 0.16;
 
-      // Глубина: центр лепестка выше краёв, внешние слои чуть ниже
-      const edgeDist = Math.abs(v - 0.5) * 2;
-      const depth = layer * 0.24 + u * 0.38 - edgeDist * edgeDist * 0.26;
-
-      // Нормаль для объёмного освещения
-      const nx = Math.cos(phi) * (0.35 + 0.45 * (v - 0.5));
-      const ny = Math.sin(phi) * (0.35 + 0.45 * (v - 0.5)) - (u - 0.5) * 0.35;
-      const nz = 0.78 - edgeDist * 0.28;
+      let nx = Math.cos(phi) * 0.45 + (v - 0.5) * 0.65;
+      let ny = Math.sin(phi) * 0.45 - (u - 0.5) * 0.45;
+      let nz = 0.78;
       const nlen = Math.hypot(nx, ny, nz) || 1;
+      nx /= nlen; ny /= nlen; nz /= nlen;
 
-      return { x, y, depth, edgeDist, nx: nx / nlen, ny: ny / nlen, nz: nz / nlen };
+      return { x, y, z, nx, ny, nz };
     }
 
-    function shade(nx, ny, nz, layer, edgeDist) {
+    function shade(nx, ny, nz) {
       const lx = -0.45, ly = -0.70, lz = 0.55;
       const llen = Math.hypot(lx, ly, lz);
       const diffuse = Math.max(0, (nx * lx + ny * ly + nz * lz) / llen);
       const rim = Math.pow(1 - Math.abs(ny), 2) * 0.35;
-      const crease = 1 - Math.pow(edgeDist, 2.6) * 0.45;
-      return Math.min(1, (0.10 + 0.78 * diffuse + rim) * crease);
+      return 0.10 + 0.78 * diffuse + rim;
+    }
+
+    function pink(s) {
+      const t = Math.max(0, Math.min(1, s));
+      const r = Math.round(mix(82, 255, Math.pow(t, 0.85)));
+      const g = Math.round(mix(6, 152, Math.pow(t, 1.55)));
+      const b = Math.round(mix(42, 198, Math.pow(t, 1.25)));
+      return [r, g, b];
     }
 
     const particles = [];
-    let particlesReady = false;
+    let dissolved = false;
+    let fadeAlpha = 1;
 
     const t0 = performance.now();
     let last = t0;
@@ -168,36 +169,31 @@
       ctx.fillRect(0, 0, w, h);
 
       const bloom = ease((t - 0.7) / 4.3);
-      const yaw = (t - 2.0) * 0.14;
+      const yaw = t * 0.45;
       const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
 
       const scale = Math.min(w, h) * 0.46;
       const ox = w * 0.5;
       const oy = h * 0.54;
 
-      if (t <= 10.6) {
-        particlesReady = false;
+      if (t < 10.6) {
+        dissolved = false;
+        fadeAlpha = 1;
 
         const zbuf = new Float32Array(cols * rows);
         zbuf.fill(-1e9);
         const shadeBuf = new Float32Array(cols * rows);
-        const layerBuf = new Uint8Array(cols * rows);
         const hit = new Uint8Array(cols * rows);
 
-        const uSteps = 26;
-        const vSteps = 18;
-
+        const steps = 16;
         for (let l = 0; l < LAYERS.length; l++) {
           const k = LAYERS[l];
           for (let i = 0; i < k; i++) {
-            for (let ui = 0; ui <= uSteps; ui++) {
-              const u = ui / uSteps;
-              for (let vi = 0; vi <= vSteps; vi++) {
-                const v = vi / vSteps;
-                const p = petalSample(l, i, u, v, bloom);
-
-                // Небольшой зазор между соседними лепестками по краю
-                if (p.edgeDist > 0.94) continue;
+            for (let ui = 0; ui < steps; ui++) {
+              const u = ui / (steps - 1);
+              for (let vi = 0; vi < steps; vi++) {
+                const v = vi / (steps - 1);
+                const p = petal(l, i, u, v, bloom);
 
                 const rx = p.x * cosY - p.y * sinY;
                 const ry = p.x * sinY + p.y * cosY;
@@ -207,10 +203,9 @@
                 if (sx < 0 || sx >= cols || sy < 0 || sy >= rows) continue;
 
                 const idx = sy * cols + sx;
-                if (p.depth > zbuf[idx]) {
-                  zbuf[idx] = p.depth;
-                  shadeBuf[idx] = shade(p.nx, p.ny, p.nz, l, p.edgeDist);
-                  layerBuf[idx] = l;
+                if (p.z > zbuf[idx]) {
+                  zbuf[idx] = p.z;
+                  shadeBuf[idx] = shade(p.nx, p.ny, p.nz);
                   hit[idx] = 1;
                 }
               }
@@ -218,7 +213,7 @@
           }
         }
 
-        ctx.font = `600 ${Math.max(7, cellH * 0.92).toFixed(1)}px ui-monospace, monospace`;
+        ctx.font = `600 ${Math.max(7, cellH * 0.94).toFixed(1)}px ui-monospace, monospace`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
 
@@ -231,60 +226,47 @@
             const idx = y * cols + x;
             if (!hit[idx]) continue;
 
-            const s = shadeBuf[idx];
-            if (s < 0.14) continue;
-
+            const [r, g, b] = pink(shadeBuf[idx]);
             const ch = WORD[(x + y * 3) % WORD.length];
-            if (ch === ' ') continue;
-
-            const r = Math.round(mix(85, 255, Math.pow(s, 0.85)));
-            const g = Math.round(mix(8, 155, Math.pow(s, 1.55)));
-            const b = Math.round(mix(42, 195, Math.pow(s, 1.25)));
 
             ctx.fillStyle = `rgb(${r},${g},${b})`;
             ctx.fillText(ch, (x + 0.5) * cellW, (y + 0.5) * cellH);
 
-            if (s > 0.35) {
-              glowCtx.fillStyle = `rgba(${r},${g},${b},${(s * 0.45).toFixed(2)})`;
-              glowCtx.fillRect(x * cellW * gx, y * cellH * gy, cellW * gx * 1.4, cellH * gy * 1.4);
-            }
+            glowCtx.fillStyle = `rgba(${r},${g},${b},0.35)`;
+            glowCtx.fillRect(x * cellW * gx, y * cellH * gy, cellW * gx * 1.3, cellH * gy * 1.3);
           }
         }
 
-        // Мягкое свечение (аналог glow(radius=5, strength=0.55))
         ctx.save();
         ctx.globalCompositeOperation = 'screen';
-        ctx.filter = 'blur(8px)';
+        ctx.filter = 'blur(7px)';
         ctx.globalAlpha = 0.55;
         ctx.drawImage(glowCanvas, 0, 0, w, h);
         ctx.restore();
 
-        // Сохраняем точки для растворения на 10.6с
-        if (t > 10.2 && !particlesReady) {
-          particles.length = 0;
+        if (t > 10.2 && particles.length === 0) {
           for (let y = 0; y < rows; y += 2) {
             for (let x = 0; x < cols; x += 2) {
               const idx = y * cols + x;
               if (!hit[idx]) continue;
-              const ch = WORD[(x + y * 3) % WORD.length];
-              if (ch === ' ') continue;
               const ang = ((x * 19 + y * 37) % 360) * (Math.PI / 180);
-              const spd = 12 + ((x * 13 + y * 7) % 36);
+              const spd = 14 + ((x * 13 + y * 7) % 34);
               particles.push({
                 x: (x + 0.5) * cellW,
                 y: (y + 0.5) * cellH,
                 vx: Math.cos(ang) * spd,
-                vy: Math.sin(ang) * spd - 14,
+                vy: Math.sin(ang) * spd - 12,
                 phase: (x + y) * 0.19,
-                alpha: 1,
-                ch
+                ch: WORD[(x + y * 3) % WORD.length]
               });
             }
           }
-          particlesReady = true;
         }
       } else {
-        ctx.font = `600 ${Math.max(7, cellH * 0.92).toFixed(1)}px ui-monospace, monospace`;
+        if (!dissolved) dissolved = true;
+        fadeAlpha = Math.max(0, fadeAlpha - dt / 1.7);
+
+        ctx.font = `600 ${Math.max(7, cellH * 0.94).toFixed(1)}px ui-monospace, monospace`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
 
@@ -292,12 +274,12 @@
           const p = particles[i];
           p.x += p.vx * dt;
           p.y += (p.vy + Math.sin(t * 3 + p.phase) * 18) * dt;
-          p.alpha = Math.max(0, p.alpha - dt * 0.62);
-          if (p.alpha <= 0.01) continue;
+          if (fadeAlpha <= 0.01) continue;
 
-          ctx.fillStyle = `rgba(242, 86, 152, ${p.alpha.toFixed(3)})`;
+          ctx.fillStyle = `rgba(240, 76, 148, ${fadeAlpha.toFixed(3)})`;
           ctx.fillText(p.ch, p.x, p.y);
         }
+        if (fadeAlpha <= 0.01) particles.length = 0;
       }
 
       requestAnimationFrame(render);
