@@ -10,7 +10,7 @@
     html, body {
       width: 100%;
       height: 100%;
-      background: #050507;
+      background: #040406;
       overflow: hidden;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Courier New", monospace;
     }
@@ -21,25 +21,25 @@
     }
     .header {
       position: fixed;
-      top: 5.5%;
+      top: 6%;
       left: 50%;
       transform: translateX(-50%);
       z-index: 3;
-      color: #f3eef2;
-      font-size: clamp(18px, 4.8vw, 28px);
-      letter-spacing: 0.04em;
+      color: #f4eff3;
+      font-size: clamp(20px, 5vw, 32px);
+      letter-spacing: 0.03em;
       pointer-events: none;
-      text-shadow: 0 0 18px rgba(255, 110, 175, 0.25);
       white-space: nowrap;
+      text-shadow: 0 0 18px rgba(255, 105, 175, 0.22);
     }
     .cursor {
       display: inline-block;
       width: 2px;
-      height: 1em;
-      background: rgba(243, 238, 242, 0.85);
+      height: 1.02em;
+      background: rgba(244, 239, 243, 0.92);
       margin-left: 3px;
       vertical-align: -2px;
-      animation: blink 0.8s steps(1) infinite;
+      animation: blink 0.75s steps(1) infinite;
     }
     @keyframes blink { 50% { opacity: 0; } }
   </style>
@@ -53,42 +53,44 @@
     if (tg) {
       tg.ready();
       tg.expand();
-      tg.setBackgroundColor('#050507');
-      tg.setHeaderColor('#050507');
+      tg.setBackgroundColor('#040406');
+      tg.setHeaderColor('#040406');
     }
 
     const canvas = document.getElementById('c');
     const ctx = canvas.getContext('2d');
-    const off = document.createElement('canvas');
-    const offCtx = off.getContext('2d');
+    const glowCanvas = document.createElement('canvas');
+    const glowCtx = glowCanvas.getContext('2d');
     const typedEl = document.getElementById('typed');
 
-    const WORD = 'для тебя';
     const TITLE = 'для тебя:';
+    const WORD = 'для тебя ';
     const LAYERS = [5, 7, 9, 11, 13];
 
+    let w = window.innerWidth;
+    let h = window.innerHeight;
+    let dpr = 1;
+    let cellH = 10;
+    let cellW = 6.2;
     let cols = 120;
     let rows = 90;
-    let cellW = 8;
-    let cellH = 11;
-    let dpr = 1;
 
     function resize() {
       dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const w = window.innerWidth;
-      const h = window.innerHeight;
+      w = window.innerWidth;
+      h = window.innerHeight;
       canvas.width = Math.floor(w * dpr);
       canvas.height = Math.floor(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       const minSide = Math.min(w, h);
-      cellH = Math.max(7, Math.min(12, minSide / 58));
-      cellW = cellH * 0.64;
-      cols = Math.max(64, Math.floor(w / cellW));
-      rows = Math.max(48, Math.floor(h / cellH));
+      cellH = Math.max(7.5, Math.min(11.5, minSide / 62));
+      cellW = cellH * 0.60;
+      cols = Math.max(60, Math.floor(w / cellW));
+      rows = Math.max(45, Math.floor(h / cellH));
 
-      off.width = Math.max(1, Math.floor(cols * 0.5));
-      off.height = Math.max(1, Math.floor(rows * 0.5));
+      glowCanvas.width = Math.max(1, Math.floor(w * 0.25));
+      glowCanvas.height = Math.max(1, Math.floor(h * 0.25));
     }
     window.addEventListener('resize', resize);
     resize();
@@ -98,106 +100,92 @@
       return x * x * (3 - 2 * x);
     }
 
-    function rotate2D(x, y, ang) {
-      const c = Math.cos(ang);
-      const s = Math.sin(ang);
+    function mix(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function rot2(x, y, a) {
+      const c = Math.cos(a), s = Math.sin(a);
       return [x * c - y * s, x * s + y * c];
     }
 
-    function petalPoint(layerIdx, i, u, v, bloom) {
-      const k = LAYERS[layerIdx];
-      const length = 0.24 + layerIdx * 0.145;
-      const phi = (2 * Math.PI * i) / k + layerIdx * 0.07;
+    // Отдельная округлая долька-лепесток с зазором по краям (как на кадрах bloom.py)
+    function petalSample(layer, i, u, v, bloom) {
+      const k = LAYERS[layer];
+      const length = 0.22 + layer * 0.145;
+      const phi = (2 * Math.PI * i) / k + layer * 0.07;
 
-      const tiltBase = 0.66 + 0.38 * layerIdx + 0.21 * ease(bloom);
-      const curl = 0.42 * (1 - u * 0.55) * (0.55 + 0.45 * bloom);
+      const tiltBase = mix(0.66, 0.30 + layer * 0.16, 0.35) + 0.21 * ease(bloom);
+      const curl = 0.34 * (1 - u * 0.45) * (0.55 + 0.45 * bloom);
       const a = tiltBase + curl * u;
 
-      const width = length * Math.sin(Math.PI * u) * 0.78;
+      // Сужаем ширину до 0 на начале и конце u, чтобы между лепестками оставались тёмные долины
+      const lobeEnv = Math.pow(Math.sin(Math.PI * u), 0.72);
+      const width = length * lobeEnv * 0.74;
       const along = u * length;
       const across = (v - 0.5) * width;
 
-      const [rx, ry] = rotate2D(along, across, a);
-      const [x, y] = rotate2D(rx, ry, phi);
-      const depth = layerIdx * 0.22 + u * 0.45 - Math.abs(v - 0.5) * 0.18;
+      const [rx, ry] = rot2(along, across, a);
+      const [x, y] = rot2(rx, ry, phi);
 
-      // Нормаль для диффузного + краевого света
-      const nx = Math.cos(phi) * 0.45 + (v - 0.5) * 0.55;
-      const ny = Math.sin(phi) * 0.45 - (u - 0.5) * 0.45;
-      const nz = 0.72;
-      const len = Math.hypot(nx, ny, nz) || 1;
-      return [x, y, depth, nx / len, ny / len, nz / len];
+      // Глубина: центр лепестка выше краёв, внешние слои чуть ниже
+      const edgeDist = Math.abs(v - 0.5) * 2;
+      const depth = layer * 0.24 + u * 0.38 - edgeDist * edgeDist * 0.26;
+
+      // Нормаль для объёмного освещения
+      const nx = Math.cos(phi) * (0.35 + 0.45 * (v - 0.5));
+      const ny = Math.sin(phi) * (0.35 + 0.45 * (v - 0.5)) - (u - 0.5) * 0.35;
+      const nz = 0.78 - edgeDist * 0.28;
+      const nlen = Math.hypot(nx, ny, nz) || 1;
+
+      return { x, y, depth, edgeDist, nx: nx / nlen, ny: ny / nlen, nz: nz / nlen };
     }
 
-    function shade(nx, ny, nz, layerIdx) {
+    function shade(nx, ny, nz, layer, edgeDist) {
       const lx = -0.45, ly = -0.70, lz = 0.55;
       const llen = Math.hypot(lx, ly, lz);
-      const dot = Math.max(0, (nx * lx + ny * ly + nz * lz) / llen);
+      const diffuse = Math.max(0, (nx * lx + ny * ly + nz * lz) / llen);
       const rim = Math.pow(1 - Math.abs(ny), 2) * 0.35;
-      const base = 0.14 + layerIdx * 0.05;
-      return Math.min(1, base + 0.74 * dot + rim);
+      const crease = 1 - Math.pow(edgeDist, 2.6) * 0.45;
+      return Math.min(1, (0.10 + 0.78 * diffuse + rim) * crease);
     }
 
     const particles = [];
-    let dissolveInit = false;
-
-    function initParticles(zbuf, colorBuf, scale, ox, oy) {
-      particles.length = 0;
-      for (let y = 0; y < rows; y += 2) {
-        for (let x = 0; x < cols; x += 2) {
-          const c = colorBuf[y * cols + x];
-          if (!c) continue;
-          const ang = (x * 13.7 + y * 29.3) % (Math.PI * 2);
-          const spd = 18 + ((x * 7 + y * 11) % 45);
-          particles.push({
-            x: x * cellW,
-            y: y * cellH,
-            vx: Math.cos(ang) * spd,
-            vy: Math.sin(ang) * spd - 16,
-            phase: (x + y) * 0.17,
-            alpha: 1,
-            color: c,
-            ch: WORD[(x + y * 3) % WORD.length]
-          });
-        }
-      }
-      dissolveInit = true;
-    }
+    let particlesReady = false;
 
     const t0 = performance.now();
-    let lastNow = t0;
+    let last = t0;
 
-    function frame(now) {
-      const dt = Math.min(0.05, (now - lastNow) / 1000);
-      lastNow = now;
+    function render(now) {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
 
       const t = ((now - t0) / 1000) % 15.0;
-      const chars = Math.min(TITLE.length, Math.floor(t * 9));
+      const chars = Math.min(TITLE.length, Math.floor(t * 10));
       typedEl.textContent = TITLE.slice(0, chars);
 
-      const w = window.innerWidth;
-      const h = window.innerHeight;
-      ctx.fillStyle = '#050507';
+      ctx.fillStyle = '#040406';
       ctx.fillRect(0, 0, w, h);
 
       const bloom = ease((t - 0.7) / 4.3);
-      const yaw = (t - 2.0) * 0.16;
-      const cosY = Math.cos(yaw);
-      const sinY = Math.sin(yaw);
+      const yaw = (t - 2.0) * 0.14;
+      const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
 
-      const scale = Math.min(w, h) * 0.43;
+      const scale = Math.min(w, h) * 0.46;
       const ox = w * 0.5;
-      const oy = h * 0.52;
+      const oy = h * 0.54;
 
       if (t <= 10.6) {
-        dissolveInit = false;
+        particlesReady = false;
+
         const zbuf = new Float32Array(cols * rows);
         zbuf.fill(-1e9);
         const shadeBuf = new Float32Array(cols * rows);
-        const mask = new Uint8Array(cols * rows);
+        const layerBuf = new Uint8Array(cols * rows);
+        const hit = new Uint8Array(cols * rows);
 
-        const uSteps = 22;
-        const vSteps = 14;
+        const uSteps = 26;
+        const vSteps = 18;
 
         for (let l = 0; l < LAYERS.length; l++) {
           const k = LAYERS[l];
@@ -206,68 +194,96 @@
               const u = ui / uSteps;
               for (let vi = 0; vi <= vSteps; vi++) {
                 const v = vi / vSteps;
-                const [px, py, depth, nx, ny, nz] = petalPoint(l, i, u, v, bloom);
-                const rx = px * cosY - py * sinY;
-                const ry = px * sinY + py * cosY;
+                const p = petalSample(l, i, u, v, bloom);
+
+                // Небольшой зазор между соседними лепестками по краю
+                if (p.edgeDist > 0.94) continue;
+
+                const rx = p.x * cosY - p.y * sinY;
+                const ry = p.x * sinY + p.y * cosY;
 
                 const sx = Math.floor((ox + rx * scale) / cellW);
                 const sy = Math.floor((oy + ry * scale) / cellH);
                 if (sx < 0 || sx >= cols || sy < 0 || sy >= rows) continue;
 
                 const idx = sy * cols + sx;
-                if (depth > zbuf[idx]) {
-                  zbuf[idx] = depth;
-                  shadeBuf[idx] = shade(nx, ny, nz, l);
-                  mask[idx] = 1;
+                if (p.depth > zbuf[idx]) {
+                  zbuf[idx] = p.depth;
+                  shadeBuf[idx] = shade(p.nx, p.ny, p.nz, l, p.edgeDist);
+                  layerBuf[idx] = l;
+                  hit[idx] = 1;
                 }
               }
             }
           }
         }
 
-        // Отрисовка текстовой розы
         ctx.font = `600 ${Math.max(7, cellH * 0.92).toFixed(1)}px ui-monospace, monospace`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
 
-        offCtx.clearRect(0, 0, off.width, off.height);
-        const ow = w / off.width;
-        const oh = h / off.height;
+        glowCtx.clearRect(0, 0, glowCanvas.width, glowCanvas.height);
+        const gx = glowCanvas.width / w;
+        const gy = glowCanvas.height / h;
 
         for (let y = 0; y < rows; y++) {
           for (let x = 0; x < cols; x++) {
             const idx = y * cols + x;
-            if (!mask[idx]) continue;
+            if (!hit[idx]) continue;
+
             const s = shadeBuf[idx];
+            if (s < 0.14) continue;
+
             const ch = WORD[(x + y * 3) % WORD.length];
+            if (ch === ' ') continue;
 
-            const r = Math.round(95 + 160 * s);
-            const g = Math.round(12 + 125 * Math.pow(s, 1.45));
-            const b = Math.round(52 + 148 * Math.pow(s, 1.2));
-            const color = `rgb(${r},${g},${b})`;
+            const r = Math.round(mix(85, 255, Math.pow(s, 0.85)));
+            const g = Math.round(mix(8, 155, Math.pow(s, 1.55)));
+            const b = Math.round(mix(42, 195, Math.pow(s, 1.25)));
 
-            ctx.fillStyle = color;
+            ctx.fillStyle = `rgb(${r},${g},${b})`;
             ctx.fillText(ch, (x + 0.5) * cellW, (y + 0.5) * cellH);
 
-            offCtx.fillStyle = `rgba(${r},${g},${b},${(0.35 + 0.65 * s).toFixed(2)})`;
-            offCtx.fillRect(Math.floor(x * 0.5), Math.floor(y * 0.5), 1.5, 1.5);
+            if (s > 0.35) {
+              glowCtx.fillStyle = `rgba(${r},${g},${b},${(s * 0.45).toFixed(2)})`;
+              glowCtx.fillRect(x * cellW * gx, y * cellH * gy, cellW * gx * 1.4, cellH * gy * 1.4);
+            }
           }
         }
 
-        // Мягкий bloom-ореол поверх текста
+        // Мягкое свечение (аналог glow(radius=5, strength=0.55))
         ctx.save();
         ctx.globalCompositeOperation = 'screen';
-        ctx.filter = 'blur(10px)';
+        ctx.filter = 'blur(8px)';
         ctx.globalAlpha = 0.55;
-        ctx.drawImage(off, 0, 0, w, h);
+        ctx.drawImage(glowCanvas, 0, 0, w, h);
         ctx.restore();
-      } else {
-        // Растворение в частицы
-        if (!dissolveInit) {
-          const dummyColors = new Array(cols * rows).fill('#e84388');
-          initParticles(null, dummyColors, scale, ox, oy);
-        }
 
+        // Сохраняем точки для растворения на 10.6с
+        if (t > 10.2 && !particlesReady) {
+          particles.length = 0;
+          for (let y = 0; y < rows; y += 2) {
+            for (let x = 0; x < cols; x += 2) {
+              const idx = y * cols + x;
+              if (!hit[idx]) continue;
+              const ch = WORD[(x + y * 3) % WORD.length];
+              if (ch === ' ') continue;
+              const ang = ((x * 19 + y * 37) % 360) * (Math.PI / 180);
+              const spd = 12 + ((x * 13 + y * 7) % 36);
+              particles.push({
+                x: (x + 0.5) * cellW,
+                y: (y + 0.5) * cellH,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd - 14,
+                phase: (x + y) * 0.19,
+                alpha: 1,
+                ch
+              });
+            }
+          }
+          particlesReady = true;
+        }
+      } else {
         ctx.font = `600 ${Math.max(7, cellH * 0.92).toFixed(1)}px ui-monospace, monospace`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -276,18 +292,18 @@
           const p = particles[i];
           p.x += p.vx * dt;
           p.y += (p.vy + Math.sin(t * 3 + p.phase) * 18) * dt;
-          p.alpha = Math.max(0, p.alpha - dt * 0.58);
+          p.alpha = Math.max(0, p.alpha - dt * 0.62);
           if (p.alpha <= 0.01) continue;
 
-          ctx.fillStyle = `rgba(235, 68, 136, ${p.alpha.toFixed(3)})`;
+          ctx.fillStyle = `rgba(242, 86, 152, ${p.alpha.toFixed(3)})`;
           ctx.fillText(p.ch, p.x, p.y);
         }
       }
 
-      requestAnimationFrame(frame);
+      requestAnimationFrame(render);
     }
 
-    requestAnimationFrame(frame);
+    requestAnimationFrame(render);
   </script>
 </body>
 </html>
